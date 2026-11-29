@@ -28,9 +28,13 @@ Si actives o reanomenes entitats, recarrega la pàgina. Si després d’instal·
 
 En una primera prova, comprova que la vista mostra el teu equip i que apareixen els gràfics; poden estar buits si encara no hi ha historial. Si el model permet regenerar, pots comprovar la confirmació i cancel·lar-la. El botó es mostra quan l’equip està en servei i, si hi ha sensor de vacances, quan vacances està desactivat.
 
-## Gràfics i controls
+## Afegir Runxin com a pestanya
 
-Per afegir Runxin a un **panell existent**, crea una pestanya i enganxa [view.yaml](../examples/dashboard/view.yaml) a l’editor YAML d’aquella pestanya. Mantén `title`, `path` i `icon` al nivell de la pestanya. El mateix bloc `strategy:`, inclosos els `helpers`, serveix tant per al panell complet com per a una pestanya. Una pestanya mostra un sol descalcificador: si n’hi ha diversos, indica `device_id` sota `strategy` abans que es mostrin els controls.
+Al panell existent, obre **Edita el dashboard → ⋮ → Editor de configuració en brut**. Afegeix el contingut de [view.yaml](../examples/dashboard/view.yaml) com un element nou de `views:`, mantenint la resta de pestanyes. Tria un `path` que no estigui en ús. Mantén `title`, `path` i `icon` al nivell de la pestanya; les opcions i els `helpers` van sota `strategy:`. Una pestanya mostra un sol descalcificador: si n’hi ha diversos, indica `device_id` sota `strategy` abans que es mostrin els controls.
+
+**Edita aquesta pestanya des de l’editor de configuració en brut del dashboard.** Home Assistant genera les targetes a partir de `strategy:`. Si canvies i deses el títol, la icona o altres opcions amb el llapis de la pestanya, l’editor visual pot eliminar aquest bloc. Si la pestanya queda buida, torna a posar-hi `strategy:` amb les teves opcions i `helpers`. Això recupera les targetes amb les dades existents. Les targetes generades no es poden reordenar individualment des de l’editor visual.
+
+## Gràfics i controls
 
 El resum mostra la connexió local, els avisos actius i l’autonomia estimada. El detall de l’autonomia i l’historial són a **Capacitat i consum**. La programació, el rellotge i les durades s’agrupen en targetes; les accions queden separades.
 

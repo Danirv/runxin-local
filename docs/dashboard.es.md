@@ -28,9 +28,13 @@ Si habilitas o renombras entidades, recarga la página. Si sigues viendo las tar
 
 En la primera prueba, comprueba que la vista muestra tu equipo y aparecen las gráficas; pueden estar vacías si aún no hay historial. Si el modelo permite regenerar, puedes comprobar la confirmación y cancelarla. El botón se muestra cuando el equipo está en servicio y, si hay sensor de vacaciones, cuando este indica que están desactivadas.
 
-## Gráficas y controles
+## Añadir Runxin como pestaña
 
-Para añadir Runxin a un **panel existente**, crea una pestaña y pega [view.yaml](../examples/dashboard/view.yaml) en el editor YAML de esa pestaña. Deja `title`, `path` e `icon` al nivel de la pestaña. El mismo bloque `strategy:`, incluidos los `helpers`, sirve para el panel completo y para una pestaña. Una pestaña muestra un solo descalcificador: si hay varios, indica `device_id` bajo `strategy` antes de que se muestren los controles.
+En el panel existente, abre **Editar panel → ⋮ → Editor de configuración en bruto**. Añade el contenido de [view.yaml](../examples/dashboard/view.yaml) como un elemento nuevo de `views:`, conservando las demás pestañas. Elige un `path` que no esté en uso. Deja `title`, `path` e `icon` al nivel de la pestaña y pon las opciones y los `helpers` bajo `strategy:`. Una pestaña muestra un solo descalcificador: si hay varios, indica `device_id` bajo `strategy` antes de que se muestren los controles.
+
+**Edita esta pestaña desde el editor de configuración en bruto del panel.** Home Assistant genera las tarjetas a partir de `strategy:`. Si cambias y guardas el título, el icono u otras opciones con el lápiz de la pestaña, el editor visual puede eliminar ese bloque. Si la pestaña queda vacía, restaura `strategy:` con tus opciones y `helpers`. Así vuelven las tarjetas con los datos existentes. Las tarjetas generadas no se pueden reordenar individualmente desde el editor visual.
+
+## Gráficas y controles
 
 El resumen muestra la conexión local, los avisos activos y la autonomía estimada. El detalle de la autonomía y el historial están en **Capacidad y consumo**. La programación, el reloj y las duraciones se agrupan en tarjetas; las acciones quedan separadas.
 

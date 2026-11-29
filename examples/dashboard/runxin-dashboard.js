@@ -39,7 +39,7 @@ const LOCALES = {
     sinceSalt: "Regenerations since last refill", stockInput: "Estimated salt currently in the tank",
     applyCalibration: "Apply salt calibration", calibrationConfirm: "Initialize the local estimate with the entered values?",
     correctSalt: "Correct salt estimate", correctionConfirm: "Use the entered kilograms as the new local estimate? This does not reset the cycle count or send a command to the softener.",
-    resinLife: "Estimated progress to the resin reminder", resinRemaining: "Regenerations to resin reminder",
+    resinLife: "Left to reminder", resinRemaining: "Cycles left",
     resinCycles: "Estimated cycles since resin was replaced", resinLeft: "Estimated percentage left to the reminder",
     resinBaseline: "Estimated cycles on the current resin", correctResin: "Save resin estimate",
     resinNeedsCalibration: "Set an estimate of the cycles already run on this resin.",
@@ -89,7 +89,7 @@ const LOCALES = {
     sinceSalt: "Regeneracions des de l’última càrrega", stockInput: "Sal que estimes que queda ara al dipòsit",
     applyCalibration: "Aplicar calibratge de sal", calibrationConfirm: "Inicialitzar l’estimació local amb els valors introduïts?",
     correctSalt: "Corregir estimació de sal", correctionConfirm: "Fer servir els quilos introduïts com a nova estimació local? Es conserva el comptador de cicles i no s’envia cap ordre al descalcificador.",
-    resinLife: "Progrés estimat fins al recordatori de resina", resinRemaining: "Regeneracions fins al recordatori de resina",
+    resinLife: "Marge fins a l’avís", resinRemaining: "Cicles restants",
     resinCycles: "Cicles estimats des del canvi de resina", resinLeft: "Percentatge estimat que falta fins al recordatori",
     resinBaseline: "Cicles estimats acumulats amb la resina actual", correctResin: "Desar estimació de resina",
     resinNeedsCalibration: "Introdueix una estimació dels cicles que ja s’han fet amb aquesta resina.",
@@ -139,7 +139,7 @@ const LOCALES = {
     sinceSalt: "Regeneraciones desde la última carga", stockInput: "Sal que estimas que queda ahora en el depósito",
     applyCalibration: "Aplicar calibración de sal", calibrationConfirm: "¿Inicializar la estimación local con los valores introducidos?",
     correctSalt: "Corregir estimación de sal", correctionConfirm: "¿Usar los kilos introducidos como nueva estimación local? Se conserva el contador de ciclos y no se envía ninguna orden al descalcificador.",
-    resinLife: "Progreso estimado hasta el recordatorio de resina", resinRemaining: "Regeneraciones hasta el recordatorio de resina",
+    resinLife: "Margen hasta el aviso", resinRemaining: "Ciclos restantes",
     resinCycles: "Ciclos estimados desde el cambio de resina", resinLeft: "Porcentaje estimado que falta hasta el recordatorio",
     resinBaseline: "Ciclos estimados acumulados con la resina actual", correctResin: "Guardar estimación de resina",
     resinNeedsCalibration: "Introduce una estimación de los ciclos ya realizados con esta resina.",
@@ -542,15 +542,17 @@ function correctSalt(h, t) {
   ];
 }
 
-function calibrateSalt(h, t) {
-  if (!h.salt_initialized || !h.salt_calibration_kg || !h.salt_calibration_cycles || !h.calibrate_salt) return [];
-  return [
-    conditional(h.salt_initialized, "off", inputTile(h.salt_calibration_kg, t.stockInput)),
-    conditional(h.salt_initialized, "off", inputTile(h.salt_calibration_cycles, t.sinceSalt)),
-    conditional(h.salt_initialized, "off",
+function saltCalibrationSection(h, t) {
+  if (!h.salt_initialized || !h.salt_calibration_kg || !h.salt_calibration_cycles || !h.calibrate_salt) return null;
+  return {
+    ...section(t.calibrate, [
+      inputTile(h.salt_calibration_kg, t.stockInput),
+      inputTile(h.salt_calibration_cycles, t.sinceSalt),
       action(h.calibrate_salt, t.applyCalibration, t.notCalibrated, "mdi:tune-variant", "blue",
-        "script.turn_on", null, t.calibrationConfirm, t)),
-  ];
+        "script.turn_on", null, t.calibrationConfirm, t),
+    ]),
+    visibility: [{ condition: "state", entity: h.salt_initialized, state: "off" }],
+  };
 }
 
 function buildView(e, h, t, features) {
@@ -624,7 +626,7 @@ function buildView(e, h, t, features) {
       ]),
       section(t.configured, basicRows([[t.hardness, e.raw_water_hardness],
         [t.continuousFlow, e.continuous_water_time], [t.cutoffFlow, e.flow_rate_off]])),
-      section(t.calibrate, calibrateSalt(h, t)),
+      saltCalibrationSection(h, t),
     ].filter(Boolean),
   };
 }

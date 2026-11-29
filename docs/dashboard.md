@@ -28,9 +28,13 @@ After enabling or renaming entities, reload the dashboard. If the native fallbac
 
 On the first run, check that the view shows your device and its charts; there may be no data yet if history is empty. If your model supports regeneration, open the confirmation and cancel it. The shortcut only appears while the device is in service and, if a vacation sensor is available, while vacation is off.
 
-## Data and controls
+## Add Runxin as a tab
 
-To add Runxin to an **existing dashboard**, create a tab and paste [view.yaml](../examples/dashboard/view.yaml) into that tab’s YAML editor. Keep `title`, `path` and `icon` at the tab level. The same `strategy:` block, including any `helpers`, works in either setup. A tab displays one softener; if several are registered, set `device_id` under `strategy` before controls are shown.
+On the existing dashboard, open **Edit dashboard → ⋮ → Raw configuration editor**. Add the contents of [view.yaml](../examples/dashboard/view.yaml) as a new entry under `views:`, keeping the other tabs intact. Choose a `path` that is not already in use. Keep `title`, `path` and `icon` at the tab level and put options and any `helpers` under `strategy:`. A tab displays one softener; if several are registered, set `device_id` under `strategy` before controls are shown.
+
+**Edit this tab from the dashboard’s raw configuration editor.** Home Assistant generates its cards from `strategy:`. If you change and save the title, icon or other settings with the tab’s pencil icon, the visual editor can remove that block. If the tab becomes empty, restore `strategy:` with your options and `helpers` to bring the cards back with their existing data. The generated cards cannot be rearranged individually in the visual editor.
+
+## Data and controls
 
 The overview shows the local link, active alerts and estimated autonomy. The source data and graphs are under **Capacity and consumption**. Cards group the regeneration settings, clock and phase durations; controls stay separate.
 
