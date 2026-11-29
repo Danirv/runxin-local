@@ -1,0 +1,158 @@
+# Optional Home Assistant salt and resin estimates for ONE softener.
+# Both estimates use the same observed-cycle counter and only change local HA state.
+input_number:
+  runxin_salt_corrected_kg:
+    name: Runxin measured or estimated salt in tank
+    min: 0
+    max: 200
+    step: 0.1
+    mode: box
+    unit_of_measurement: kg
+    icon: mdi:shaker-outline
+  runxin_salt_nominal_dose:
+    name: Runxin nominal salt per regeneration
+    min: 0
+    max: 50
+    step: 0.01
+    mode: box
+    unit_of_measurement: kg
+    icon: mdi:scale
+  runxin_resin_cycles_correction:
+    name: Runxin estimated cycles on current resin
+    min: 0
+    max: 100000
+    step: 1
+    mode: box
+    icon: mdi:counter
+
+input_text:
+  runxin_salt_anchor:
+    name: Runxin salt estimate baseline
+    max: 120
+  runxin_resin_anchor:
+    name: Runxin resin estimate baseline
+    max: 120
+
+counter:
+  runxin_salt_observed_cycles:
+    name: Runxin observed regenerations
+    initial: 0
+    step: 1
+    restore: true
+    icon: mdi:counter
+
+automation:
+  - id: runxin_invalidate_maintenance_baselines
+    alias: Runxin invalidate estimates when the cycle counter decreases
+    triggers:
+      - trigger: state
+        entity_id: counter.runxin_salt_observed_cycles
+        to: null
+    conditions:
+      - condition: template
+        value_template: >-
+          {% set before = trigger.from_state.state | int(none) if trigger.from_state else none %}
+          {% set after = trigger.to_state.state | int(none) if trigger.to_state else none %}
+          {{ before is integer and after is integer and after < before }}
+    actions:
+      # Persist the invalidation in the same helpers that hold the baselines.
+      - action: input_text.set_value
+        target:
+          entity_id:
+            - input_text.runxin_salt_anchor
+            - input_text.runxin_resin_anchor
+        data:
+          value: invalidated
+    mode: queued
+
+script:
+  runxin_correct_salt_estimate:
+    alias: Runxin correct local salt estimate
+    mode: single
+    sequence:
+      - variables:
+          runxin_kg: "{{ states('input_number.runxin_salt_corrected_kg') | float(none) }}"
+          runxin_cycles: "{{ states('counter.runxin_salt_observed_cycles') | int(none) }}"
+          runxin_dose: "{{ states('input_number.runxin_salt_nominal_dose') | float(none) }}"
+      - condition: template
+        value_template: >-
+          {{ runxin_kg is number and runxin_kg >= 0
+             and runxin_cycles is integer and runxin_cycles >= 0
+             and runxin_dose is number and runxin_dose > 0 }}
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.runxin_salt_anchor
+        data:
+          value: "v1:{{ {'kg': runxin_kg, 'cycles': runxin_cycles, 'dose': runxin_dose} | to_json }}"
+  runxin_correct_resin_estimate:
+    alias: Runxin save local resin estimate
+    mode: single
+    sequence:
+      - variables:
+          runxin_used: "{{ states('input_number.runxin_resin_cycles_correction') | int(none) }}"
+          runxin_cycles: "{{ states('counter.runxin_salt_observed_cycles') | int(none) }}"
+      - condition: template
+        value_template: >-
+          {{ runxin_used is integer and runxin_used >= 0
+             and runxin_cycles is integer and runxin_cycles >= 0 }}
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.runxin_resin_anchor
+        data:
+          value: "v1:{{ {'used': runxin_used, 'cycles': runxin_cycles} | to_json }}"
+
+template:
+  - variables:
+      # State-based templates track all dependencies below; keep one atomic baseline.
+      runxin_anchor_id: input_text.runxin_salt_anchor
+      runxin_counter_id: counter.runxin_salt_observed_cycles
+    sensor:
+      - name: Runxin estimated salt remaining
+        unique_id: runxin_dashboard_estimated_salt
+        default_entity_id: sensor.runxin_estimated_salt_remaining
+        device_class: weight
+        unit_of_measurement: kg
+        icon: mdi:shaker-outline
+        availability: >-
+          {% set raw = states(runxin_anchor_id) %}
+          {% set b = raw[3:] | from_json(default={}) if raw.startswith('v1:') else {} %}
+          {% set n = states(runxin_counter_id) | int(none) %}
+          {{ b is mapping and b.get('kg') is number and b.get('kg') >= 0
+             and b.get('cycles') is integer and n is integer and n >= b.get('cycles')
+             and b.get('dose') is number and b.get('dose') > 0 }}
+        state: >-
+          {% set raw = states(runxin_anchor_id) %}
+          {% set b = raw[3:] | from_json(default={}) if raw.startswith('v1:') else {} %}
+          {% set n = states(runxin_counter_id) | int(none) %}
+          {% if b is mapping and b.get('kg') is number and b.get('cycles') is integer
+                and n is integer and n >= b.get('cycles')
+                and b.get('dose') is number and b.get('dose') > 0 %}
+            {{ [0, b.get('kg') - (n - b.get('cycles')) * b.get('dose')] | max | round(2) }}
+          {% else %}
+            {{ none }}
+          {% endif %}
+  - variables:
+      runxin_anchor_id: input_text.runxin_resin_anchor
+      runxin_counter_id: counter.runxin_salt_observed_cycles
+    sensor:
+      - name: Runxin estimated resin cycles
+        unique_id: runxin_dashboard_estimated_resin_cycles
+        default_entity_id: sensor.runxin_estimated_resin_cycles
+        icon: mdi:counter
+        availability: >-
+          {% set raw = states(runxin_anchor_id) %}
+          {% set b = raw[3:] | from_json(default={}) if raw.startswith('v1:') else {} %}
+          {% set n = states(runxin_counter_id) | int(none) %}
+          {{ b is mapping and b.get('used') is integer and b.get('used') >= 0
+             and b.get('cycles') is integer and b.get('cycles') >= 0
+             and n is integer and n >= b.get('cycles') }}
+        state: >-
+          {% set raw = states(runxin_anchor_id) %}
+          {% set b = raw[3:] | from_json(default={}) if raw.startswith('v1:') else {} %}
+          {% set n = states(runxin_counter_id) | int(none) %}
+          {% if b is mapping and b.get('used') is integer and b.get('cycles') is integer
+                and n is integer and n >= b.get('cycles') %}
+            {{ b.get('used') + n - b.get('cycles') }}
+          {% else %}
+            {{ none }}
+          {% endif %}

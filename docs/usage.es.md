@@ -2,6 +2,8 @@
 
 [English](usage.md) | [Català](usage.ca.md) | [Español](usage.es.md) · [Documentación](index.md)
 
+[Panel opcional](dashboard.es.md) con detección automática de entidades, gráficas y estimaciones del hogar.
+
 ## Entidades y controles
 
 Las entidades operativas muestran caudal, consumo diario, capacidad restante, estado, modo de regeneración, patrón de trabajo, vacaciones y avisos activos. En Diagnóstico están duraciones/cuentas atrás, recordatorios, resina, identidad y comunicación. Algunas entidades están deshabilitadas por defecto; actívalas en la lista de entidades del dispositivo si las necesitas.

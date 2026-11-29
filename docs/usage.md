@@ -2,6 +2,8 @@
 
 [English](usage.md) | [Català](usage.ca.md) | [Español](usage.es.md) · [Documentation](index.md)
 
+Optional [dashboard](dashboard.md) with automatic entity selection, charts and household estimates.
+
 ## Entities and controls
 
 Operational entities show flow, daily consumption, remaining treatment capacity, operating status, regeneration mode, work pattern, vacation status and active alerts. Diagnostic entities provide programme durations/countdowns, maintenance flags, resin settings, controller identity and connection health. Some diagnostics are disabled by default; enable them from the device's entity list when needed.
