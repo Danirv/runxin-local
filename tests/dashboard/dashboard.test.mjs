@@ -112,6 +112,31 @@ test("renamed entities, model capabilities and locale-specific chart titles", as
   assert.ok(!JSON.stringify(d).includes("button.wrong_integration"));
 });
 
+test("Spanish phone view keeps local labels and room for graph axes and long states", async () => {
+  const fixture = (role, domain = "sensor") =>
+    entity("a", domain + ".an_arbitrarily_long_entity_name_" + role, role);
+  const registry = [...entries, ...["regeneration_pattern", "work_pattern", "backwash_time", "slow_wash_time",
+    "weekly_average", "resin_regeneration_alarm_number", "last_sync"].map((role) => fixture(role))];
+  const result = await generateDashboard({ device_id: "a" }, hass("es", registry), features);
+  const view = result.views[0];
+  const cards = cardsIn(view);
+  const names = (role) => cards.find((c) => c.entity === fixture(role).entity_id);
+  assert.equal(names("work_pattern").name, "Patrón de trabajo");
+  assert.equal(names("work_pattern").grid_options.columns, 12);
+  assert.equal(names("regeneration_pattern").grid_options.columns, 12);
+  assert.equal(names("weekly_average").name, "Media semanal del controlador");
+  assert.equal(names("resin_regeneration_alarm_number").name, "Umbral de resina");
+  assert.equal(names("last_sync").name, "Última lectura");
+  assert.deepEqual(cards.find((c) => c.title === "Duración de las fases").entities.map((row) => row.name),
+    ["Contralavado", "Lavado lento"]);
+  const water = view.sections.find((s) => s.cards[0].heading === "Capacidad y consumo");
+  assert.equal(water.cards[1].mode, "water");
+  const charts = water.cards.filter((c) => c.type === "custom:apexcharts-card");
+  assert.equal(charts.length, 3);
+  assert.ok(charts.every((c) => c.grid_options.rows >= 5 && c.apex_config.chart?.height === undefined &&
+    c.series[0].show.name_in_header === false));
+});
+
 test("uses native graphs without HACS resources and falls back to English", async () => {
   const d = await generateDashboard({ device_id: "a" }, hass("pl", entries), { mushroom: false, apex: false });
   assert.equal(d.title, "Water softener");

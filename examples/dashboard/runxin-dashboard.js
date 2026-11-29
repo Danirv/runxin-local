@@ -18,15 +18,15 @@ const LOCALES = {
     force: "Start regeneration", forceDesc: "Request a complete regeneration cycle",
     forceConfirm: "This moves the valve and uses water and salt. Start regeneration?",
     sync: "Sync clock", syncDesc: "Copy the current time from Home Assistant",
-    clock: "Controller clock", drift: "Clock drift", phase: "Current phase", timeLeft: "Time remaining",
-    duration: "Configured cycle durations", added: "Salt amount reported to the controller",
-    bag: "I added a 25 kg bag", bagDesc: "Set the controller's added salt amount to 25 kg",
+    clock: "Clock", drift: "Clock drift", phase: "Current phase", timeLeft: "Time remaining",
+    duration: "Cycle durations", washSlow: "Slow rinse", added: "Salt reported to the controller",
+    bag: "I added a 25 kg bag", bagDesc: "Report 25 kg to the controller",
     bagConfirm: "Only continue if you physically added salt. This sets the controller's value to 25 kg; it does not add 25 kg to its previous value.",
     trackedBag: "Report 25 kg and update the local salt estimate",
     trackedConfirm: "Only continue if you physically added salt. The configured script will report 25 kg and update the local salt records.",
     confirm: "Continue", cancel: "Cancel", waterAverage: "Rolling daily average",
     autonomy: "Estimated autonomy", day: "day", days: "days", insufficient: "Not enough comparable history",
-    hoursObserved: "Hours with comparable history", noConsumption: "No water use recorded in this period",
+    hoursObserved: "History used", noConsumption: "No water use recorded in this period",
     known: "Known regenerations", tracked: "Tracked", prior: "Before tracking", last: "Last",
     initialRegen: "Record an earlier regeneration", initialRegenDesc: "Set the historical offset to one",
     initialRegenConfirm: "Record one previously observed cycle in Home Assistant? No command is sent to the softener.",
@@ -41,7 +41,15 @@ const LOCALES = {
     resinNeedsCalibration: "Set an estimate of the cycles already run on this resin.",
     resinConfirm: "Save this local estimate? Enter zero only for newly replaced resin. No settings or counters are changed on the softener.",
     resinNoThreshold: "No usable resin reminder threshold reported.",
-    resinTarget: "Controller resin reminder threshold", configured: "Controller settings",
+    resinTarget: "Resin threshold", configured: "Controller settings",
+    vacation: "Vacation", weeklyAverage: "Weekly average from the controller",
+    regenerationMode: "Regeneration mode", workPattern: "Work pattern", cycleStart: "Start time",
+    referenceSchedule: "Reference start time", washStart: "Wash start time", interval: "Max. interval",
+    resinVolume: "Resin volume", filterInterval: "Filter interval", lastSync: "Last reading",
+    localConnection: "Local link", pollingMode: "Polling mode", scan: "Poll interval", failed: "Failed polls",
+    hardness: "Hardness", continuousFlow: "Max. flow time", cutoffFlow: "Flow cutoff",
+    alarmLabels: ["Valve closed", "Clock fault", "Memory fault", "Multiple valve positions",
+      "No valve position", "Low salt alarm", "Salt reminder", "Replace resin", "Filter maintenance"],
     needed: "Install Mushroom for the summaries and ApexCharts Card for the enhanced graphs. Native cards are used when those resources are not loaded.",
     stations: ["In service", "Backwash", "Brine draw / slow rinse", "Brine refill", "Fast rinse", "Valve closed", "Salt dissolving", "Pause 1", "Pause 2"],
   },
@@ -56,15 +64,15 @@ const LOCALES = {
     force: "Forçar regeneració", forceDesc: "Demanar l’inici d’un cicle complet",
     forceConfirm: "Aquesta acció mou la vàlvula i consumeix aigua i sal. Vols iniciar la regeneració?",
     sync: "Sincronitzar rellotge", syncDesc: "Copiar l’hora actual de Home Assistant",
-    clock: "Rellotge del descalcificador", drift: "Desviació del rellotge", phase: "Fase actual", timeLeft: "Temps restant",
-    duration: "Durades configurades del cicle", added: "Quantitat de sal comunicada al controlador",
-    bag: "He afegit un sac de 25 kg", bagDesc: "Fixar a 25 kg la quantitat de sal afegida del controlador",
+    clock: "Rellotge", drift: "Desviació", phase: "Fase actual", timeLeft: "Temps restant",
+    duration: "Durades del cicle", washSlow: "Rentat lent", added: "Sal comunicada al controlador",
+    bag: "He afegit un sac de 25 kg", bagDesc: "Comunicar 25 kg al controlador",
     bagConfirm: "Continua si has afegit sal físicament. Això fixa el valor del controlador a 25 kg; no suma 25 kg al valor anterior.",
     trackedBag: "Comunicar 25 kg i actualitzar l’estimació local de sal",
     trackedConfirm: "Continua si has afegit sal físicament. L’script configurat comunicarà 25 kg i actualitzarà el registre local de sal.",
     confirm: "Continuar", cancel: "Cancel·lar", waterAverage: "Mitjana mòbil diària",
     autonomy: "Autonomia estimada", day: "dia", days: "dies", insufficient: "Encara no hi ha prou historial comparable",
-    hoursObserved: "Hores amb historial comparable", noConsumption: "No consta consum d’aigua en aquest període",
+    hoursObserved: "Historial utilitzat", noConsumption: "No consta consum d’aigua en aquest període",
     known: "Regeneracions conegudes", tracked: "Detectades", prior: "Anteriors al comptador", last: "Última",
     initialRegen: "Registrar una regeneració anterior", initialRegenDesc: "Fixar el recompte històric a una",
     initialRegenConfirm: "Registrar un cicle observat anteriorment a Home Assistant? No s’enviarà cap ordre al descalcificador.",
@@ -79,7 +87,15 @@ const LOCALES = {
     resinNeedsCalibration: "Introdueix una estimació dels cicles que ja s’han fet amb aquesta resina.",
     resinConfirm: "Vols desar aquesta estimació local? Introdueix zero només si acabes de canviar la resina. No es modifica cap ajust ni comptador del descalcificador.",
     resinNoThreshold: "El controlador no informa d’un llindar de resina vàlid.",
-    resinTarget: "Llindar de recordatori de resina del controlador", configured: "Ajustos del controlador",
+    resinTarget: "Llindar de resina", configured: "Ajustos del controlador",
+    vacation: "Vacances", weeklyAverage: "Mitjana setmanal del controlador",
+    regenerationMode: "Mode de regeneració", workPattern: "Patró de treball", cycleStart: "Hora del cicle",
+    referenceSchedule: "Hora de referència", washStart: "Inici del rentat", interval: "Interval màx.",
+    resinVolume: "Vol. de resina", filterInterval: "Interval del filtre", lastSync: "Darrera lectura",
+    localConnection: "Connexió local", pollingMode: "Mode de lectura", scan: "Interval de lectura", failed: "Errors de lectura",
+    hardness: "Duresa", continuousFlow: "Temps màx. de flux", cutoffFlow: "Cabal de tall",
+    alarmLabels: ["Vàlvula tancada", "Error de rellotge", "Error de memòria", "Múltiples posicions de vàlvula",
+      "Vàlvula sense posició", "Alarma de falta de sal", "Recordatori de sal", "Substituir resina", "Manteniment del filtre"],
     needed: "Instal·la Mushroom per als resums i ApexCharts Card per als gràfics avançats. Si aquests recursos no estan carregats, es fan servir targetes natives.",
     stations: ["En servei", "Contrarentat", "Aspiració de salmorra / rentat lent", "Ompliment de salmorra", "Rentat ràpid", "Vàlvula tancada", "Dissolució de sal", "Pausa 1", "Pausa 2"],
   },
@@ -94,15 +110,15 @@ const LOCALES = {
     force: "Forzar regeneración", forceDesc: "Solicitar el inicio de un ciclo completo",
     forceConfirm: "Esta acción mueve la válvula y consume agua y sal. ¿Quieres iniciar la regeneración?",
     sync: "Sincronizar reloj", syncDesc: "Copiar la hora actual de Home Assistant",
-    clock: "Reloj del descalcificador", drift: "Desviación del reloj", phase: "Fase actual", timeLeft: "Tiempo restante",
-    duration: "Duraciones configuradas del ciclo", added: "Cantidad de sal comunicada al controlador",
-    bag: "He añadido un saco de 25 kg", bagDesc: "Fijar en 25 kg la cantidad de sal añadida del controlador",
+    clock: "Reloj", drift: "Desviación", phase: "Fase actual", timeLeft: "Tiempo restante",
+    duration: "Duración de las fases", washSlow: "Lavado lento", added: "Sal comunicada al controlador",
+    bag: "He añadido un saco de 25 kg", bagDesc: "Comunicar 25 kg al controlador",
     bagConfirm: "Continúa si has añadido sal físicamente. Esto fija el valor del controlador en 25 kg; no suma 25 kg al valor anterior.",
     trackedBag: "Comunicar 25 kg y actualizar la estimación local de sal",
     trackedConfirm: "Continúa si has añadido sal físicamente. El script configurado comunicará 25 kg y actualizará el registro local de sal.",
     confirm: "Continuar", cancel: "Cancelar", waterAverage: "Media móvil diaria",
     autonomy: "Autonomía estimada", day: "día", days: "días", insufficient: "Aún no hay suficiente historial comparable",
-    hoursObserved: "Horas con historial comparable", noConsumption: "No consta consumo de agua en este período",
+    hoursObserved: "Historial utilizado", noConsumption: "No consta consumo de agua en este período",
     known: "Regeneraciones conocidas", tracked: "Detectadas", prior: "Anteriores al contador", last: "Última",
     initialRegen: "Registrar una regeneración anterior", initialRegenDesc: "Fijar el recuento histórico en una",
     initialRegenConfirm: "¿Registrar un ciclo observado anteriormente en Home Assistant? No se enviará ninguna orden al descalcificador.",
@@ -117,7 +133,15 @@ const LOCALES = {
     resinNeedsCalibration: "Introduce una estimación de los ciclos ya realizados con esta resina.",
     resinConfirm: "¿Guardar esta estimación local? Introduce cero solo si acabas de cambiar la resina. No se modifica ningún ajuste ni contador del descalcificador.",
     resinNoThreshold: "El controlador no informa de un umbral de resina válido.",
-    resinTarget: "Umbral de recordatorio de resina del controlador", configured: "Ajustes del controlador",
+    resinTarget: "Umbral de resina", configured: "Ajustes del controlador",
+    vacation: "Vacaciones", weeklyAverage: "Media semanal del controlador",
+    regenerationMode: "Modo de regeneración", workPattern: "Patrón de trabajo", cycleStart: "Hora del ciclo",
+    referenceSchedule: "Hora de referencia", washStart: "Inicio de lavado", interval: "Intervalo máx.",
+    resinVolume: "Vol. de resina", filterInterval: "Intervalo del filtro", lastSync: "Última lectura",
+    localConnection: "Conexión local", pollingMode: "Modo de lectura", scan: "Intervalo de lectura", failed: "Errores de lectura",
+    hardness: "Dureza", continuousFlow: "Tiempo máx. de flujo", cutoffFlow: "Caudal de corte",
+    alarmLabels: ["Válvula cerrada", "Error de reloj", "Error de memoria", "Múltiples posiciones de válvula",
+      "Válvula sin posición", "Alarma de falta de sal", "Recordatorio de sal", "Sustituir resina", "Mantenimiento del filtro"],
     needed: "Instala Mushroom para los resúmenes y ApexCharts Card para los gráficos avanzados. Si esos recursos no están cargados, se usan tarjetas nativas.",
     stations: ["En servicio", "Contralavado", "Aspiración de salmuera / lavado lento", "Llenado de salmuera", "Lavado rápido", "Válvula cerrada", "Disolución de sal", "Pausa 1", "Pausa 2"],
   },
@@ -179,6 +203,7 @@ const value = (id) => `states(${json(id)}, with_unit=True)`;
 const display = (id) => `{{ ${value(id)} if has_value(${json(id)}) else '—' }}`;
 const jstr = json; // JSON strings are valid quoted Jinja strings.
 const tile = (entity, name) => entity ? { type: "tile", entity, ...(name ? { name } : {}) } : null;
+const fullTile = (entity, name) => entity ? { ...tile(entity, name), grid_options: FULL } : null;
 const inputTile = (entity, name) => ({ ...tile(entity, name), features: [{ type: "numeric-input", style: "buttons" }] });
 
 function texts(language) {
@@ -265,27 +290,30 @@ function action(entity, label, description, icon, color, service, data, message,
     conditions, service === "button.press");
 }
 
-function chart(entity, title, kind, apex) {
+function chart(entity, title, kind, apex, label) {
   if (!entity) return null;
   if (!apex) {
     if (kind === "daily") return { type: "statistics-graph", title, entities: [entity], chart_type: "bar", stat_types: ["change"], period: "day", days_to_show: 7, grid_options: FULL };
     return { type: "history-graph", title, entities: [entity], hours_to_show: kind === "flow" ? 12 : 168, grid_options: FULL };
   }
-  const series = { entity, type: { daily: "column", flow: "area", capacity: "line" }[kind], float_precision: 2 };
+  const series = {
+    entity, name: label, type: { daily: "column", flow: "area", capacity: "line" }[kind],
+    float_precision: 2, show: { name_in_header: false },
+  };
   if (kind === "daily") series.statistics = { type: "change", period: "day", align: "start" };
   else series.group_by = kind === "flow" ? { duration: "5min", func: "avg" } : { duration: "30min", func: "last" };
   return {
     type: "custom:apexcharts-card", section_mode: true, graph_span: kind === "flow" ? "12h" : "7d",
     ...(kind === "daily" ? { span: { end: "day" } } : {}),
     header: { show: true, title, show_states: kind !== "daily" }, series: [series], yaxis: [{ min: 0 }],
-    apex_config: { chart: { height: 180 }, dataLabels: { enabled: false },
-      ...(kind === "capacity" ? { stroke: { curve: "stepline" } } : {}) }, grid_options: { columns: 12, rows: 4 },
+    apex_config: { dataLabels: { enabled: false }, legend: { show: false },
+      ...(kind === "capacity" ? { stroke: { curve: "stepline" } } : {}) }, grid_options: { columns: 12, rows: 5 },
   };
 }
 
 function diagnostics(e, t, mushroom) {
   const { communication_problem: comm, active_alerts: alerts } = e;
-  if (!mushroom) return basicRows([[undefined, comm], [t.alerts, alerts]]);
+  if (!mushroom) return basicRows([[t.localConnection, comm], [t.alerts, alerts]]);
   // A missing communication/alert value is not evidence of a healthy system.
   const signal = comm ? state(comm) : '"unknown"';
   const count = alerts ? state(alerts) : '"unknown"';
@@ -383,7 +411,7 @@ function currentStatus(e, t, mushroom) {
   const { station, flow_rate: flow, daily_water: daily, residual_water: remaining } = e;
   const pairs = [[t.flow, flow], [t.today, daily], [t.remaining, remaining]];
   const entities = [station, flow, daily, remaining];
-  if (!mushroom || !station) return [...basicRows([[undefined, station], ...pairs]), ...diagnostics(e, t, false)];
+  if (!mushroom || !station) return [...basicRows([[t.phase, station], ...pairs]), ...diagnostics(e, t, false)];
   const phases = json(Object.fromEntries(STATIONS.map((key, i) => [key, t.stations[i]])));
   const prefix = "{% set s = " + state(station) + " %}";
   const readings = pairs.filter(([, id]) => id).map(([label, id]) => label + ": " + display(id)).join(" · ");
@@ -399,7 +427,8 @@ function currentStatus(e, t, mushroom) {
 function availablePhase(e, t, mushroom) {
   const timers = Object.entries(PHASE_TIMERS).filter(([, role]) => e[role]);
   if (!e.station || !timers.length) return [];
-  if (!mushroom) return timers.map(([phase, role]) => conditional(e.station, phase, tile(e[role])));
+  if (!mushroom) return timers.map(([phase, role]) => conditional(e.station, phase,
+    fullTile(e[role], t.stations[STATIONS.indexOf(phase)])));
   return timers.map(([phase, role]) => conditional(e.station, phase,
     summary(t.phase + " · " + t.stations[STATIONS.indexOf(phase)],
       t.timeLeft + ": " + display(e[role]), "mdi:timer-sand", [e[role], e.station])));
@@ -469,6 +498,8 @@ function buildView(id, e, h, hass, t, config, features) {
   const device = hass.devices?.[id];
   const [status, ...statusDetails] = currentStatus(e, t, mushroom);
   const schedule = e.regenerating_trigger_time || e.reference_schedule || e.wash_initiation_time;
+  const scheduleLabel = e.regenerating_trigger_time ? t.cycleStart :
+    e.reference_schedule ? t.referenceSchedule : t.washStart;
   const clock = e.device_clock || e.reference_clock;
   const salt = e.salt_addition || e.reference_salt;
   const saltAction = e.salt_addition && (h.register_salt_bag
@@ -476,8 +507,10 @@ function buildView(id, e, h, hass, t, config, features) {
       "script.turn_on", null, t.trackedConfirm, t))
     : action(e.salt_addition, t.bag, t.bagDesc, "mdi:plus-circle", "blue",
       "number.set_value", { value: 25 }, t.bagConfirm, t));
-  const durations = [e.backwash_time, e.slow_wash_time, e.refill_time, e.wash_time].filter(Boolean);
-  const alertCard = (role) => conditional(e[role], "on", tile(e[role]));
+  const durations = [[e.backwash_time, t.stations[1]], [e.slow_wash_time, t.washSlow],
+    [e.refill_time, t.stations[3]], [e.wash_time, t.stations[4]]]
+    .filter(([entity]) => entity).map(([entity, name]) => ({ entity, name }));
+  const alertCard = (role) => conditional(e[role], "on", fullTile(e[role], t.alarmLabels[ALARMS.indexOf(role)]));
   const canRegenerate = [
     e.station && { condition: "state", entity: e.station, state: "in_service" },
     e.vacation_status && { condition: "state", entity: e.vacation_status, state: "off" },
@@ -487,20 +520,20 @@ function buildView(id, e, h, hass, t, config, features) {
     path: "runxin-" + id, icon: ICON, max_columns: 2, dense_section_placement: false, cards: [],
     sections: [
       section(t.now, [
-        status, ...estimatedSalt(h, t, mushroom), ...statusDetails, tile(e.vacation_status),
+        status, ...estimatedSalt(h, t, mushroom), ...statusDetails, tile(e.vacation_status, t.vacation),
         ...(!mushroom || !apex ? [{ type: "markdown", content: t.needed }] : []),
       ]),
       section(t.water, [
-        chart(e.daily_water, t.waterChart, "daily", apex),
-        chart(e.flow_rate, t.flowChart, "flow", apex),
-        chart(e.residual_water, t.capacityChart, "capacity", apex),
-        tile(e.weekly_average),
         autonomy(e, h),
+        chart(e.daily_water, t.waterChart, "daily", apex, t.today),
+        chart(e.flow_rate, t.flowChart, "flow", apex, t.flow),
+        chart(e.residual_water, t.capacityChart, "capacity", apex, t.remaining),
+        fullTile(e.weekly_average, t.weeklyAverage),
       ]),
       section(t.regen, [
         ...historicalRegenerations(h, t, mushroom),
-        tile(e.regeneration_pattern), tile(e.work_pattern), tile(schedule),
-        tile(e.maximum_regeneration_interval), ...availablePhase(e, t, mushroom),
+        fullTile(e.regeneration_pattern, t.regenerationMode), fullTile(e.work_pattern, t.workPattern),
+        tile(schedule, scheduleLabel), tile(e.maximum_regeneration_interval, t.interval), ...availablePhase(e, t, mushroom),
         e.station && action(e.force_regeneration, t.force, t.forceDesc, "mdi:recycle-variant", "orange",
           "button.press", null, t.forceConfirm, t, canRegenerate),
         tile(clock, t.clock), tile(e.clock_drift, t.drift),
@@ -508,21 +541,24 @@ function buildView(id, e, h, hass, t, config, features) {
         durations.length ? { type: "entities", title: t.duration, entities: durations, show_header_toggle: false, grid_options: FULL } : null,
       ]),
       section(t.salt, [
-        saltAction, tile(salt, t.added),
+        saltAction, fullTile(salt, t.added),
         alertCard("salt_shortage_reminder"), alertCard("salt_shortage_alarm"),
         ...correctSalt(h, t),
       ]),
       section(t.maintenance, [
-        tile(e.resin_volume), tile(e.resin_regeneration_alarm_number, t.resinTarget), tile(e.filter_work_days),
-        tile(h.resin_life, t.resinLife), tile(h.resin_remaining, t.resinRemaining),
+        tile(e.resin_volume, t.resinVolume), tile(e.resin_regeneration_alarm_number, t.resinTarget),
+        fullTile(e.filter_work_days, t.filterInterval),
+        fullTile(h.resin_life, t.resinLife), fullTile(h.resin_remaining, t.resinRemaining),
         ...packageResin(e, h, t),
         alertCard("resin_replacement"), alertCard("filter_reminder"),
       ]),
       section(t.system, [
-        ...[e.communication_problem, e.active_alerts, e.last_sync, e.polling_mode, e.scan_interval, e.failed_polls].map((entity) => tile(entity)),
+        ...basicRows([[t.localConnection, e.communication_problem], [t.alerts, e.active_alerts],
+          [t.lastSync, e.last_sync], [t.pollingMode, e.polling_mode], [t.scan, e.scan_interval], [t.failed, e.failed_polls]]),
         ...["valve_closed_alarm", "clock_fault", "memory_fault", "multiple_position_fault", "no_position_fault"].map(alertCard),
       ]),
-      section(t.configured, [e.raw_water_hardness, e.continuous_water_time, e.flow_rate_off].map((entity) => tile(entity))),
+      section(t.configured, basicRows([[t.hardness, e.raw_water_hardness],
+        [t.continuousFlow, e.continuous_water_time], [t.cutoffFlow, e.flow_rate_off]])),
       section(t.calibrate, calibrateSalt(h, t)),
     ].filter(Boolean),
   };
@@ -637,7 +673,7 @@ if (globalThis.customElements && !customElements.get(ESTIMATE_CARD)) {
       const estimate = waterEstimate(history, unit, capacity);
       this.show(t.waterAverage, estimate ? [
         fmt.format(estimate.average) + " " + estimate.unit + "/" + t.day,
-        t.hoursObserved + ": " + fmt.format(estimate.hours),
+        t.hoursObserved + ": " + fmt.format(estimate.hours) + " h",
         ...(estimate.days !== null ? [t.autonomy + ": ~" + fmt.format(estimate.days) + " " + t.days] :
           [estimate.average === 0 ? t.noConsumption : t.autonomy + ": " + t.noData]),
       ] : [t.insufficient]);
