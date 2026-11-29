@@ -2,6 +2,8 @@
 
 [English](usage.md) | [Català](usage.ca.md) | [Español](usage.es.md) · [Documentació](index.md)
 
+[Dashboard opcional](dashboard.ca.md) amb detecció automàtica d’entitats, gràfics i estimacions de casa.
+
 ## Entitats i controls
 
 Les entitats operatives mostren cabal, consum diari, capacitat restant, estat, mode de regeneració, patró de treball, vacances i avisos actius. A Diagnòstic hi ha durades/comptadors de fases, recordatoris, resina, identitat i comunicació. Algunes entitats estan deshabilitades per defecte; activa-les a la llista d’entitats del dispositiu si les necessites.

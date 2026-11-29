@@ -10,6 +10,7 @@ Use the task sections below. Installation and usage describe current behavior; t
 |---|---|---|---|
 | Install, configure, update | [Installation](installation.md) | [Instal·lació](installation.ca.md) | [Instalación](installation.es.md) |
 | Entities, water statistics, salt, polling, controls | [Usage](usage.md) | [Ús](usage.ca.md) | [Uso](usage.es.md) |
+| Optional dashboard, charts and household helpers | [Dashboard](dashboard.md) | [Dashboard](dashboard.ca.md) | [Panel](dashboard.es.md) |
 | Diagnose discovery or authentication | [Troubleshooting](troubleshooting.md) | [Connexió](troubleshooting.ca.md) | [Conexión](troubleshooting.es.md) |
 | Recover older BroadLink dependencies | [HA 2026.10 migration](ha-2026-10.md) | [Migració](ha-2026-10.ca.md) | [Migración](ha-2026-10.es.md) |
 | Unknown controller or failed setup | [Built-in read-only report](compatibility-report.md) | English reference | English reference |
