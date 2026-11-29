@@ -4,11 +4,16 @@
 
 Este panel opcional crea una vista por descalcificador configurado. Busca las entidades en el registro de Home Assistant aunque se hayan renombrado. Utiliza el idioma del perfil de HA (español, catalán e inglés; inglés para el resto) y las unidades de las entidades.
 
-Con **un descalcificador**, empieza por el panel base. Detecta el dispositivo y no pide IDs. Añade solo las opciones que quieras:
+## Qué muestra el panel
 
-- **Gráficas avanzadas y resúmenes:** ApexCharts y Mushroom. Las gráficas nativas también funcionan sin los complementos.
-- **Avisos al móvil:** configura el [blueprint de notificación](#notificación-de-aviso-de-sal). Funciona sin los ayudantes y sin el panel.
-- **Estimaciones de sal y resina:** reutiliza [tus ayudantes](#estimaciones-opcionales-del-hogar) o instala el [paquete opcional de mantenimiento](#paquete-opcional-de-mantenimiento).
+Si tienes **un solo descalcificador**, empieza por el panel base: encuentra el dispositivo sin pedir IDs.
+
+| Configuración | Qué muestra |
+| --- | --- |
+| **Panel básico (sin ayudantes)** | Estado actual, conexión local, avisos del dispositivo y las gráficas disponibles de capacidad, consumo y caudal. La autonomía estimada aparece si el modelo proporciona las lecturas necesarias y hay suficiente historial. |
+| **Con seguimiento de mantenimiento** | Todo lo del panel básico, más la sal restante estimada en la parte superior y los ciclos que faltan hasta el aviso de resina del controlador. Instala y calibra el [paquete de mantenimiento](#paquete-opcional-de-mantenimiento) o [reutiliza tus ayudantes](#estimaciones-opcionales-del-hogar). Las estimaciones de sal y resina no son mediciones físicas. |
+
+Mushroom y ApexCharts cambian la presentación en ambas configuraciones. Sin estos complementos, el panel usa tarjetas y gráficas nativas. Los [avisos al móvil](#notificación-de-aviso-de-sal) se configuran por separado y pueden funcionar sin el panel.
 
 ## Instalación
 

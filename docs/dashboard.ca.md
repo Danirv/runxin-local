@@ -4,11 +4,16 @@
 
 Aquest dashboard opcional crea una vista per descalcificador configurat. Troba les entitats al registre de Home Assistant encara que s’hagin reanomenat, sense copiar cap ID de l’aparell. Segueix l’idioma del perfil de HA (català, castellà i anglès; anglès per a la resta) i mostra les unitats reals de les entitats.
 
-Per a **un descalcificador**, comença pel dashboard base: detecta l’aparell automàticament i no cal introduir cap ID. Afegeix després només les opcions que vulguis:
+## Què hi veuràs
 
-- **Gràfics avançats i resums:** ApexCharts i Mushroom. Les gràfiques natives ja funcionen sense aquests complements.
-- **Avisos al mòbil:** configura el [blueprint de notificació](#notificació-davís-de-sal). És independent dels helpers i funciona també sense el dashboard.
-- **Estimacions de sal i resina:** reaprofita els [helpers que ja tens](#estimacions-opcionals-de-casa) o instal·la el [paquet opcional de manteniment](#paquet-opcional-de-manteniment).
+Si tens **un sol descalcificador**, comença pel dashboard base: troba l’aparell sense haver d’introduir cap ID.
+
+| Configuració | Què mostra |
+| --- | --- |
+| **Dashboard bàsic (sense helpers)** | Estat actual, connexió local, avisos del dispositiu i els gràfics disponibles de capacitat, consum i cabal. L’autonomia estimada apareix si el model dona les lectures necessàries i hi ha prou historial. |
+| **Amb el seguiment de manteniment** | Tot el que mostra el dashboard bàsic, més la sal estimada restant a dalt i els cicles que falten fins a l’avís de resina del controlador. Instal·la i calibra el [paquet de manteniment](#paquet-opcional-de-manteniment) o [reutilitza els teus helpers](#estimacions-opcionals-de-casa). Les estimacions de sal i resina no són lectures físiques. |
+
+Mushroom i ApexCharts canvien la presentació en totes dues configuracions. Sense aquests complements, el dashboard fa servir targetes i gràfics natius. Els [avisos al mòbil](#notificació-davís-de-sal) es configuren a part i poden funcionar sense el dashboard.
 
 ## Instal·lació
 

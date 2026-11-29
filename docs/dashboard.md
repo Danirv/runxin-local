@@ -4,11 +4,16 @@
 
 This optional dashboard builds one view per configured Runxin Local softener from Home Assistant's entity registry. Renamed entities, different room names and multiple softeners work without editing any integration entity IDs. It follows the viewer's Home Assistant language (English, Catalan and Spanish; English for other languages) and uses the units reported by the entities.
 
-With **one softener**, start with the base dashboard. It detects the device and needs no entity or device IDs. Add the options you want:
+## What the dashboard shows
 
-- **Enhanced charts and summaries:** ApexCharts and Mushroom. Native graphs also work without these add-ons.
-- **Phone alerts:** set up the [notification blueprint](#salt-warning-notifications). It works without the helpers or the dashboard.
-- **Estimated salt and resin:** reuse [your existing helpers](#optional-household-estimates) or install the [optional maintenance package](#optional-maintenance-package).
+With **one softener**, start with the base dashboard: it finds the device and needs no entity or device IDs.
+
+| Setup | What you see |
+| --- | --- |
+| **Base dashboard (no helpers)** | Current status, local connection, device alerts, and the available capacity, consumption and flow graphs. Estimated autonomy appears when the model supplies the necessary readings and there is enough recorded history. |
+| **Optional maintenance** | Everything in the base dashboard, plus estimated salt remaining at the top and remaining resin cycles up to the controller's reminder. Install and calibrate the [maintenance package](#optional-maintenance-package) or [reuse your existing helpers](#optional-household-estimates). The salt and resin estimates are not physical measurements. |
+
+Mushroom and ApexCharts change the presentation in either setup; without them the dashboard uses native cards and graphs. [Phone alerts](#salt-warning-notifications) can be configured independently, even without a dashboard.
 
 ## Install
 
