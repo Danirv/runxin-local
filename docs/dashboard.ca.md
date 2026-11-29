@@ -24,7 +24,7 @@ Per a **un descalcificador**, comença pel dashboard base: detecta l’aparell a
 
    Amb un sol descalcificador no cal posar-hi res més. Si en tens diversos i en vols mostrar només un, posa `device_id:` sota `strategy`, amb l’ID que surt després de `/config/devices/device/` a l’URL del dispositiu. Altrament cada descalcificador té una pestanya. Per canviar l’idioma, fes-ho al perfil de HA i recarrega el dashboard.
 
-Si actives o reanomenes entitats, recarrega la pàgina. Si després d’instal·lar Mushroom o ApexCharts encara veus targetes natives, comprova que els recursos JavaScript estiguin registrats i torna a carregar la pàgina. Per renovar una còpia antiga a la memòria cau, pots canviar l’URL del recurs a `/local/runxin-dashboard.js?v=2`.
+Si actives o reanomenes entitats, recarrega la pàgina. Si després d’instal·lar Mushroom o ApexCharts encara veus targetes natives, comprova que els recursos JavaScript estiguin registrats i torna a carregar la pàgina. Per renovar una còpia antiga a la memòria cau, pots canviar l’URL del recurs a `/local/runxin-dashboard.js?v=2`. El dashboard espera breument els recursos configurats de Mushroom i ApexCharts. Si un recurs no es carrega, fa servir les targetes natives.
 
 En una primera prova, comprova que la vista mostra el teu equip i que apareixen els gràfics; poden estar buits si encara no hi ha historial. Si el model permet regenerar, pots comprovar la confirmació i cancel·lar-la. El botó es mostra quan l’equip està en servei i, si hi ha sensor de vacances, quan vacances està desactivat.
 
@@ -38,7 +38,9 @@ En una primera prova, comprova que la vista mostra el teu equip i que apareixen 
 
 ## Notificació d’avís de sal
 
-Afegeix el [blueprint d’avís](../examples/dashboard/blueprints/runxin-salt-alert.yaml) a `/config/blueprints/automation/runxin_local/`, recarrega les automatitzacions i crea’n una automatització. Tria l’alarma o el recordatori natiu que vols seguir —comença per **l’entitat que has vist activar-se**. Si vols seguir els dos senyals, crea una automatització per cadascun amb un text diferent. El blueprint avisa quan el senyal passa a actiu i es manté així un minut. Si ja era actiu en crear l’automatització, no arriba cap avís automàtic fins a la pròxima activació; pots usar **Executar accions**. El minut d’espera es perd en reiniciar HA o recarregar automatitzacions. L’avís no usa cap llindar de quilos estimats.
+Copia el [blueprint d’avís](../examples/dashboard/blueprints/runxin-salt-alert.yaml) a `/config/blueprints/automation/runxin_local/` i recarrega les automatitzacions. A **Configuració → Dispositius i serveis → Helpers**, crea un **Commutador** (*Toggle*). A l’automatització, tria l’alarma o el recordatori del controlador i assigna aquest commutador a **Toggle that remembers the active warning**. Si segueixes els dos senyals, fes servir un commutador i una automatització per a cadascun. Si havies instal·lat la versió anterior del blueprint, assigna el commutador abans de tornar a activar l’automatització.
+
+L’avís s’envia un sol cop quan el senyal es manté actiu durant un minut. Una comprovació periòdica també detecta els avisos que ja eren actius després d’un reinici o una recàrrega. El commutador recorda l’avís durant els talls de connexió i es desactiva quan el controlador torna a indicar `off`. Si el senyal s’apaga i es reactiva sense connexió, Home Assistant no pot distingir els dos avisos. Els quilos estimats no intervenen.
 
 Per defecte crea una notificació dins de HA. Per rebre-la al telèfon, afegeix una acció de la **Companion App** a **Additional notification actions**. Si només vols l’avís al mòbil, desactiva **Keep a notification in Home Assistant**. Pots aprofitar aquests camps al missatge de l’acció:
 
@@ -47,19 +49,21 @@ title: "{{ runxin_alert_title }}"
 message: "{{ runxin_alert_message }}"
 ```
 
-Configura el destinatari i posa els textos en l’idioma que vulguis. Prova-ho amb **Executar accions** a l’automatització; no cal simular una falta de sal ni enviar cap ordre al descalcificador.
+Configura el destinatari i posa els textos en l’idioma que vulguis. Prova-ho amb **Executar accions** a l’automatització; no cal simular una falta de sal ni enviar cap ordre al descalcificador. La prova envia un missatge sense canviar l’estat de l’avís desat.
 
 ## Paquet opcional de manteniment
 
 L’**estimació de sal restant** apareix a **Estat actual**, just sota el resum. Un avís natiu del controlador i una estimació de 10 kg es poden donar alhora: el primer és un senyal del controlador (recordatori o alarma, segons l’entitat); la segona és una estimació de l’estoc físic. L’avís no posa l’estimació a zero.
 
 1. Per a **un descalcificador**, instal·la el [paquet de manteniment](../examples/dashboard/runxin-salt-package.yaml) a HA. Si no fas servir [paquets](https://www.home-assistant.io/docs/configuration/packages/), afegeix `packages: !include_dir_named packages` dins el bloc `homeassistant:` de `configuration.yaml`. Desa el fitxer a `/config/packages/runxin_salt.yaml`, valida la configuració i reinicia HA.
-2. Afegeix el [blueprint de regeneracions observades](../examples/dashboard/blueprints/runxin-observed-regeneration.yaml) a `/config/blueprints/automation/runxin_local/`. Recarrega les automatitzacions, crea’n una amb el blueprint i tria l’entitat **Estat operatiu**, el comptador `counter.runxin_salt_observed_cycles` i l’última fase que hagis **observat** abans que el teu equip torni a servei. El comptador registra aquesta transició; si HA no l’arriba a llegir o està aturat, pot perdre el cicle. Si ja tens un comptador fiable, pots adaptar les referències del paquet i reutilitzar-lo; evita dos comptadors o dues automatitzacions que incrementin el mateix recompte.
+2. Afegeix el [blueprint de regeneracions observades](../examples/dashboard/blueprints/runxin-observed-regeneration.yaml) a `/config/blueprints/automation/runxin_local/`. Recarrega les automatitzacions, crea’n una amb el blueprint i tria l’entitat **Estat operatiu**, el comptador `counter.runxin_salt_observed_cycles` i l’última fase que hagis **observat** abans que el teu equip torni a servei. El comptador registra aquesta transició; si HA no l’arriba a llegir o està aturat, pot perdre el cicle. Si ja tens un comptador fiable, pots adaptar les referències del paquet i reutilitzar-lo; evita dos comptadors o dues automatitzacions que incrementin el mateix recompte. No seleccionis **Pausa 2**: també pot acabar en sortir del mode de vacances. Si l’havies configurat amb una versió anterior, edita l’automatització i tria una fase final verificada abans de reprendre el recompte.
 3. Fes servir [dashboard-with-maintenance.yaml](../examples/dashboard/dashboard-with-maintenance.yaml) o afegeix `maintenance_package: true` sota `strategy:`. Per a la sal sola, fes servir `salt_package: true`. Si tens més d’un descalcificador, indica també el `device_id` del descalcificador que estàs associant. El dashboard troba els helpers del paquet amb els IDs de sèrie; si els has reanomenat, usa el bloc `helpers` de l’exemple.
 4. A **Sal**, indica el consum nominal **per regeneració** del teu equip i els quilos que calcules que hi ha ara. Prem **Corregir estimació de sal**. Pots repetir aquest pas quan miris el dipòsit o afegeixis sal. Això desa els quilos, la dosi i el recompte actuals com a referència; no reinicia el comptador ni modifica el controlador. Els canvis de dosi s’apliquen en desar una nova referència.
 5. Per fer el seguiment de resina, activa l’entitat de diagnòstic **Llindar de regeneracions per manteniment de resina**, si està disponible. A **Resina i manteniment**, indica quants cicles estimes que ja ha fet la resina actual i prem **Desar estimació de resina**. Si no tens una estimació inicial, deixa-ho sense calibrar. Quan canviïs físicament la resina, desa zero. Això només actualitza la referència local de resina; conserva la referència de sal i el comptador compartit.
 
 Totes dues estimacions fan servir els mateixos cicles observats. Si el llindar és positiu, el dashboard mostra els cicles i el percentatge que falten fins al recordatori. Sense un llindar vàlid, només mostra els cicles estimats que ja s’han fet. El càlcul no mesura l’estat de la resina.
+
+Si el comptador compartit baixa mentre Home Assistant funciona, el paquet invalida les dues referències. Les estimacions queden indisponibles fins que desis referències noves per a la sal i la resina, encara que el comptador torni a pujar.
 
 Si ja havies provat el paquet de sal, substitueix el fitxer existent i reinicia Home Assistant. Conserva les entitats i l’automatització que ja tens. Canvia l’opció del dashboard a `maintenance_package: true` per afegir la resina.
 

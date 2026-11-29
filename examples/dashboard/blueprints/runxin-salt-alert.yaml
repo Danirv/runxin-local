@@ -2,8 +2,8 @@ blueprint:
   name: Runxin Local — controller salt alert
   description: >-
     Notify when the selected native Runxin Local salt alarm or reminder stays
-    on for one minute. The notification follows the controller signal and never
-    depends on the dashboard's estimated salt in kilograms.
+    on for one minute. The selected toggle keeps the warning active through
+    connection losses and Home Assistant restarts, until the signal is off.
   domain: automation
   homeassistant:
     min_version: "2026.10.0"
@@ -16,6 +16,13 @@ blueprint:
           filter:
             - integration: ypsilon_local
               domain: binary_sensor
+    alert_latch:
+      name: Toggle that remembers the active warning
+      description: Create a dedicated Toggle helper for this signal. Do not share it between automations.
+      selector:
+        entity:
+          filter:
+            - domain: input_boolean
     notification_title:
       name: Notification title
       default: Check the water softener's salt
@@ -42,22 +49,60 @@ blueprint:
 
 variables:
   runxin_alert_entity: !input salt_signal
+  runxin_alert_latch: !input alert_latch
   runxin_alert_title: !input notification_title
   runxin_alert_message: !input notification_message
   runxin_notify_in_ha: !input notify_in_ha
 
 triggers:
   - trigger: state
+    id: check
     entity_id: !input salt_signal
     to: "on"
     for: "00:01:00"
+  - trigger: state
+    id: clear
+    entity_id: !input salt_signal
+    to: "off"
+  # Reconcile after restart or reload, even if the relevant state did not change.
+  - trigger: time_pattern
+    id: check
+    minutes: "/1"
 
 conditions:
-  - condition: state
-    entity_id: !input salt_signal
-    state: "on"
+  - condition: template
+    value_template: >-
+      {{ trigger is defined and trigger.id is defined and
+         ((is_state(runxin_alert_latch, 'on')
+           and (trigger.id == 'clear' or is_state(runxin_alert_entity, 'off')))
+          or (is_state(runxin_alert_latch, 'off')
+              and is_state(runxin_alert_entity, 'on')
+              and now() - states[runxin_alert_entity].last_changed >= timedelta(minutes=1))) }}
 
 actions:
+  - if:
+      - condition: template
+        value_template: "{{ trigger is defined and trigger.id is defined }}"
+    then:
+      - if:
+          - condition: template
+            value_template: "{{ trigger.id == 'clear' or is_state(runxin_alert_entity, 'off') }}"
+        then:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: !input alert_latch
+          - stop: Controller warning cleared
+      # Re-check at execution time: both the timer and periodic check can queue.
+      - condition: state
+        entity_id: !input alert_latch
+        state: "off"
+      - condition: template
+        value_template: >-
+          {{ is_state(runxin_alert_entity, 'on')
+             and now() - states[runxin_alert_entity].last_changed >= timedelta(minutes=1) }}
+      - action: input_boolean.turn_on
+        target:
+          entity_id: !input alert_latch
   - if:
       - condition: template
         value_template: "{{ runxin_notify_in_ha }}"
@@ -69,4 +114,4 @@ actions:
           notification_id: "{{ 'runxin_salt_' ~ runxin_alert_entity }}"
   - sequence: !input notify_actions
 
-mode: single
+mode: queued

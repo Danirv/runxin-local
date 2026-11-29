@@ -24,7 +24,7 @@ Con **un descalcificador**, empieza por el panel base. Detecta el dispositivo y 
 
    Con un solo descalcificador no hace falta configurar nada más. Si hay varios y solo quieres mostrar uno, añade `device_id:` bajo `strategy` con el ID que aparece tras `/config/devices/device/` en la URL del dispositivo. En otro caso, cada descalcificador tiene su pestaña. Cambia el idioma en tu perfil de HA y vuelve a cargar el panel para ver los textos traducidos.
 
-Si habilitas o renombras entidades, recarga la página. Si sigues viendo las tarjetas nativas tras instalar Mushroom o ApexCharts, comprueba que sus recursos JavaScript estén registrados y vuelve a cargar la página. Para actualizar una copia antigua en caché, puedes cambiar la URL del recurso a `/local/runxin-dashboard.js?v=2`.
+Si habilitas o renombras entidades, recarga la página. Si sigues viendo las tarjetas nativas tras instalar Mushroom o ApexCharts, comprueba que sus recursos JavaScript estén registrados y vuelve a cargar la página. Para actualizar una copia antigua en caché, puedes cambiar la URL del recurso a `/local/runxin-dashboard.js?v=2`. El panel espera brevemente a que se carguen los recursos configurados de Mushroom y ApexCharts. Si un recurso no se carga, usa las tarjetas nativas.
 
 En la primera prueba, comprueba que la vista muestra tu equipo y aparecen las gráficas; pueden estar vacías si aún no hay historial. Si el modelo permite regenerar, puedes comprobar la confirmación y cancelarla. El botón se muestra cuando el equipo está en servicio y, si hay sensor de vacaciones, cuando este indica que están desactivadas.
 
@@ -38,7 +38,9 @@ En la primera prueba, comprueba que la vista muestra tu equipo y aparecen las gr
 
 ## Notificación de aviso de sal
 
-Copia el [blueprint de aviso](../examples/dashboard/blueprints/runxin-salt-alert.yaml) en `/config/blueprints/automation/runxin_local/`, recarga las automatizaciones y crea una automatización. Elige la alarma o el recordatorio nativo; para seguir los dos, crea una automatización por señal con mensajes distintos. El aviso se envía si la señal se activa y permanece activa un minuto. Si ya estaba activa al crear la automatización, no se avisa hasta la siguiente activación; puedes usar **Ejecutar acciones**. Reiniciar HA o recargar automatizaciones cancela el minuto de espera pendiente. Los kilos estimados no intervienen.
+Copia el [blueprint de aviso](../examples/dashboard/blueprints/runxin-salt-alert.yaml) en `/config/blueprints/automation/runxin_local/` y recarga las automatizaciones. Crea un **Interruptor** (*Toggle*) en **Configuración → Dispositivos y servicios → Ayudantes**. En la automatización, elige la alarma o el recordatorio del controlador y asigna el interruptor en **Toggle that remembers the active warning**. Si sigues las dos señales, usa un interruptor y una automatización para cada una. Si instalaste una versión anterior del blueprint, asigna el interruptor antes de volver a habilitar la automatización.
+
+El aviso se envía una sola vez cuando la señal se mantiene activa durante un minuto. Una comprobación periódica también detecta los avisos que ya estaban activos tras un reinicio o una recarga. El interruptor recuerda el aviso durante los cortes de conexión y se desactiva cuando el controlador vuelve a indicar `off`. Si la señal se apaga y se reactiva sin conexión, Home Assistant no puede distinguir los dos avisos. Los kilos estimados no intervienen.
 
 La acción por defecto crea una notificación en HA. Añade una acción de la **Companion App** en **Additional notification actions** para el aviso al móvil. Desactiva **Keep a notification in Home Assistant** si solo quieres el aviso al móvil. Selecciona tu teléfono y el idioma del texto. Puedes reutilizar estos campos:
 
@@ -47,19 +49,21 @@ title: "{{ runxin_alert_title }}"
 message: "{{ runxin_alert_message }}"
 ```
 
-Usa **Ejecutar acciones** para probar la entrega sin simular el aviso ni enviar órdenes al descalcificador.
+Usa **Ejecutar acciones** para probar la entrega sin simular el aviso ni enviar órdenes al descalcificador. La prueba envía un mensaje sin cambiar el estado del aviso guardado.
 
 ## Paquete opcional de mantenimiento
 
 La **sal estimada restante** aparece en **Estado actual**. La estimación puede indicar 10 kg y el controlador puede emitir un aviso al mismo tiempo. El aviso del controlador y la estimación local son datos independientes: el aviso no pone a cero el cálculo.
 
 1. Para **un descalcificador**, instala el [paquete de mantenimiento](../examples/dashboard/runxin-salt-package.yaml) en `/config/packages/runxin_salt.yaml`. Si no tienes [paquetes](https://www.home-assistant.io/docs/configuration/packages/), añade `packages: !include_dir_named packages` bajo `homeassistant:` en `configuration.yaml`. Valida la configuración y reinicia HA.
-2. Copia el [blueprint de ciclos observados](../examples/dashboard/blueprints/runxin-observed-regeneration.yaml) a `/config/blueprints/automation/runxin_local/`, recarga las automatizaciones y crea una con el blueprint. Elige **Estado operativo**, `counter.runxin_salt_observed_cycles` y la última fase que hayas **observado** antes de que tu equipo vuelva al servicio. El sondeo o una parada de HA pueden perder transiciones. Si ya tienes un contador fiable, puedes adaptar las referencias del paquete; evita dos automatizaciones que incrementen el mismo contador.
+2. Copia el [blueprint de ciclos observados](../examples/dashboard/blueprints/runxin-observed-regeneration.yaml) a `/config/blueprints/automation/runxin_local/`, recarga las automatizaciones y crea una con el blueprint. Elige **Estado operativo**, `counter.runxin_salt_observed_cycles` y la última fase que hayas **observado** antes de que tu equipo vuelva al servicio. El sondeo o una parada de HA pueden perder transiciones. Si ya tienes un contador fiable, puedes adaptar las referencias del paquete; evita dos automatizaciones que incrementen el mismo contador. No elijas **Pausa 2**: también puede acabar al salir del modo vacaciones. Si la habías configurado con una versión anterior, edita la automatización y elige una fase final verificada antes de reanudar el recuento.
 3. Usa [dashboard-with-maintenance.yaml](../examples/dashboard/dashboard-with-maintenance.yaml) o añade `maintenance_package: true` bajo `strategy:`. Para la sal solamente, usa `salt_package: true`. Si tienes varios equipos, indica también el `device_id` del que usa este paquete. Si has renombrado sus entidades, usa la configuración `helpers`.
 4. En **Sal**, indica el consumo nominal por regeneración y los kilos estimados que hay ahora. Pulsa **Corregir estimación de sal** para guardar esos datos y el recuento actual como referencia. Puedes repetirlo tras revisar o cargar sal. La corrección no reinicia el contador ni cambia el controlador. La dosis nueva se aplica al guardar otra referencia.
 5. Para el seguimiento de resina, habilita la entidad de diagnóstico **Umbral de regeneraciones para mantenimiento de resina**, si está disponible. En **Resina y mantenimiento**, indica cuántos ciclos estimas que ya ha hecho la resina actual y pulsa **Guardar estimación de resina**. Si no tienes una estimación inicial, déjala sin calibrar. Cuando sustituyas físicamente la resina, guarda cero. Solo se actualiza la referencia local de resina y se conservan la referencia de sal y el contador compartido.
 
 Las dos estimaciones usan los mismos ciclos observados. Si el umbral es positivo, el panel muestra los ciclos y el porcentaje que faltan hasta el recordatorio. Sin un umbral válido, solo muestra los ciclos estimados que ya se han hecho. No mide el estado de la resina.
+
+Si el contador compartido baja mientras Home Assistant está en marcha, el paquete invalida las dos referencias. Las estimaciones quedan sin datos hasta que guardes referencias nuevas de sal y resina, aunque el contador vuelva a subir.
 
 Si ya has probado el paquete de sal, sustituye el archivo existente y reinicia Home Assistant. Conserva las entidades y la automatización. Cambia la opción del panel a `maintenance_package: true` para añadir la resina.
 

@@ -24,7 +24,7 @@ With **one softener**, start with the base dashboard. It detects the device and 
 
    With one softener, no further configuration is needed. With several devices, to display only one, add `device_id:` under `strategy` with the value after `/config/devices/device/` in that device's Home Assistant URL. Otherwise all discovered Runxin Local devices get their own tab. Switch the language in your HA profile and reload the dashboard to see translated headings, alerts and confirmations.
 
-After enabling or renaming entities, reload the dashboard. If the native fallback remains after installing Mushroom or ApexCharts, check that their JavaScript resources are registered and loaded, then reload the browser. When updating the strategy you can change the resource URL to `/local/runxin-dashboard.js?v=2` to refresh a cached copy.
+After enabling or renaming entities, reload the dashboard. If the native fallback remains after installing Mushroom or ApexCharts, check that their JavaScript resources are registered and loaded, then reload the browser. When updating the strategy you can change the resource URL to `/local/runxin-dashboard.js?v=2` to refresh a cached copy. The dashboard waits briefly for configured Mushroom and ApexCharts resources, then uses native cards if a resource does not load.
 
 On the first run, check that the view shows your device and its charts; there may be no data yet if history is empty. If your model supports regeneration, open the confirmation and cancel it. The shortcut only appears while the device is in service and, if a vacation sensor is available, while vacation is off.
 
@@ -38,7 +38,9 @@ On the first run, check that the view shows your device and its charts; there ma
 
 ## Salt warning notifications
 
-Copy the [salt notification blueprint](../examples/dashboard/blueprints/runxin-salt-alert.yaml) into `/config/blueprints/automation/runxin_local/`, reload automations and create an automation. Select one native alarm or reminder from your device. To follow both signals, create a separate automation and use distinct messages. The automation follows a new activation of the controller signal that stays on for one minute. An alarm that was already on when the automation was created does not cause a push until its next activation; use **Run actions** if needed. Restarting HA or reloading automations cancels a pending one-minute timer. The estimate is not part of the trigger.
+Copy the [salt notification blueprint](../examples/dashboard/blueprints/runxin-salt-alert.yaml) to `/config/blueprints/automation/runxin_local/` and reload automations. In **Settings → Devices & services → Helpers**, create a **Toggle**. In the automation, select the controller alarm or reminder and assign the toggle under **Toggle that remembers the active warning**. If you follow both signals, use a separate toggle and automation for each. If you installed an earlier version of this blueprint, add the toggle to your existing automation before enabling it again.
+
+The automation notifies once after the signal stays on for one minute. A periodic check also catches warnings already active after a restart or reload. The toggle remembers the warning through connection losses and is cleared when the controller reports `off`. If the signal clears and reactivates entirely while offline, Home Assistant cannot distinguish the two warnings. The estimate is not part of the trigger.
 
 The default action creates a Home Assistant notification. Add a **Companion App** action under **Additional notification actions** for a mobile push. Turn off **Keep a notification in Home Assistant** if you only want the push. Select your own phone and set the title and message in the language you prefer. The action can reuse these data fields:
 
@@ -47,19 +49,21 @@ title: "{{ runxin_alert_title }}"
 message: "{{ runxin_alert_message }}"
 ```
 
-Use **Run actions** to test delivery without simulating a warning or sending a command to the softener.
+Use **Run actions** to test delivery without simulating a warning or sending a command to the softener. The test sends a message without changing the remembered warning state.
 
 ## Optional maintenance package
 
 **Estimated salt remaining** appears under **Current status**. An estimated 10 kg and an active controller warning can coexist. The estimate follows the local stock model; the warning is a separate signal from the controller. A warning does not set the estimate to zero.
 
 1. For **one softener**, install the [maintenance package](../examples/dashboard/runxin-salt-package.yaml) as `/config/packages/runxin_salt.yaml`. If you have not enabled [packages](https://www.home-assistant.io/docs/configuration/packages/), add `packages: !include_dir_named packages` under `homeassistant:` in `configuration.yaml`. Validate the configuration and restart HA.
-2. Copy the [observed cycle blueprint](../examples/dashboard/blueprints/runxin-observed-regeneration.yaml) to `/config/blueprints/automation/runxin_local/`, reload automations and create one from the blueprint. Select the softener's **Operating status**, `counter.runxin_salt_observed_cycles`, and the last phase you have **observed** before your unit returns to service. Polling or downtime can miss a transition. An existing reliable counter can be reused by adapting the package references; do not increment the same counter from two observers.
+2. Copy the [observed cycle blueprint](../examples/dashboard/blueprints/runxin-observed-regeneration.yaml) to `/config/blueprints/automation/runxin_local/`, reload automations and create one from the blueprint. Select the softener's **Operating status**, `counter.runxin_salt_observed_cycles`, and the last phase you have **observed** before your unit returns to service. Polling or downtime can miss a transition. An existing reliable counter can be reused by adapting the package references; do not increment the same counter from two observers. Do not select **Pause 2**: leaving vacation mode can also end that phase. If an earlier version used it, edit the automation and select a verified final phase before resuming the counter.
 3. Use [dashboard-with-maintenance.yaml](../examples/dashboard/dashboard-with-maintenance.yaml) or add `maintenance_package: true` under `strategy:`. For salt only, use `salt_package: true`. If you have multiple softeners, also set `device_id` for the softener using this package. The dashboard uses the package's default entity IDs; use the `helpers` configuration if you have renamed them.
 4. In **Salt**, enter the nominal salt used per regeneration and your current estimate of the kilograms in the tank. Click **Correct salt estimate** to save those values and the current count as the new reference. Repeat after checking the tank or adding salt. The correction does not reset the counter or write to the controller. A dose change takes effect when you save a new reference.
 5. To track resin, enable the device’s **Resin maintenance regeneration threshold** diagnostic if it is available. In **Resin and maintenance**, enter how many cycles you estimate the current resin has already run and select **Save resin estimate**. Leave it uncalibrated if you do not have a starting estimate. After physically replacing the resin, save a new estimate of zero. This only changes the local resin baseline and leaves the salt baseline and the shared counter intact.
 
 Both estimates follow the same observed cycles. When the threshold is a positive value, the dashboard shows the cycles and percentage left to the configured reminder. Without a usable threshold it shows the estimated cycles used. This does not measure the resin’s condition.
+
+If the shared counter decreases while Home Assistant is running, the package clears both saved references. The estimates stay unavailable until you save new reference values for salt and resin, even after the counter catches up.
 
 If you installed the salt preview already, replace the existing package file in place and restart Home Assistant, keeping the same entities and automation. Then change the dashboard option to `maintenance_package: true` to add resin.
 

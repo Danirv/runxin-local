@@ -41,6 +41,30 @@ counter:
     restore: true
     icon: mdi:counter
 
+automation:
+  - id: runxin_invalidate_maintenance_baselines
+    alias: Runxin invalidate estimates when the cycle counter decreases
+    triggers:
+      - trigger: state
+        entity_id: counter.runxin_salt_observed_cycles
+        to: null
+    conditions:
+      - condition: template
+        value_template: >-
+          {% set before = trigger.from_state.state | int(none) if trigger.from_state else none %}
+          {% set after = trigger.to_state.state | int(none) if trigger.to_state else none %}
+          {{ before is integer and after is integer and after < before }}
+    actions:
+      # Persist the invalidation in the same helpers that hold the baselines.
+      - action: input_text.set_value
+        target:
+          entity_id:
+            - input_text.runxin_salt_anchor
+            - input_text.runxin_resin_anchor
+        data:
+          value: invalidated
+    mode: queued
+
 script:
   runxin_correct_salt_estimate:
     alias: Runxin correct local salt estimate

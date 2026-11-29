@@ -544,6 +544,35 @@ export async function generateDashboard(config, hass, features) {
   };
 }
 
+const OPTIONAL_CARDS = {
+  mushroom: { tag: "mushroom-template-card", resource: /(?:^|\/)mushroom(?:[.-][^/]*)?\.js$/i },
+  apex: { tag: "apexcharts-card", resource: /(?:^|\/)apexcharts-card(?:[.-][^/]*)?\.js$/i },
+};
+
+export async function resolveCardFeatures(hass, registry = customElements, timeoutMs = 2500) {
+  const cards = Object.entries(OPTIONAL_CARDS);
+  const missing = cards.filter(([, card]) => !registry.get(card.tag));
+  if (missing.length) {
+    let timer;
+    const deadline = new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs); });
+    try {
+      // HA starts loading resources in parallel with strategy generation.
+      // Don't wait on custom elements whose modules are not configured.
+      await Promise.race([deadline, (async () => {
+        const resources = await hass.callWS({ type: "lovelace/resources/list" });
+        await Promise.all(missing.filter(([, { resource }]) => resources.some(({ url }) =>
+          typeof url === "string" && resource.test(url.split(/[?#]/, 1)[0]),
+        )).map(([, { tag }]) => registry.whenDefined(tag)));
+      })()]);
+    } catch {
+      // Resources may be unavailable on some installations; use the native cards.
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return Object.fromEntries(cards.map(([key, { tag }]) => [key, Boolean(registry.get(tag))]));
+}
+
 if (globalThis.customElements && !customElements.get(ESTIMATE_CARD)) {
   class RunxinEstimateCard extends HTMLElement {
     setConfig(config) {
@@ -643,11 +672,8 @@ if (globalThis.customElements && !customElements.get("ll-strategy-dashboard-runx
     static getCreateSuggestions(hass) {
       return { title: texts(hass.language).title, icon: ICON };
     }
-    static generate(config, hass) {
-      return generateDashboard(config, hass, {
-        mushroom: Boolean(customElements.get("mushroom-template-card")),
-        apex: Boolean(customElements.get("apexcharts-card")),
-      });
+    static async generate(config, hass) {
+      return generateDashboard(config, hass, await resolveCardFeatures(hass));
     }
   }
   customElements.define("ll-strategy-dashboard-runxin-local", RunxinDashboardStrategy);

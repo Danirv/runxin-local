@@ -1,6 +1,9 @@
 """Exercise the optional dashboard YAML with Home Assistant's own loader."""
 
+import asyncio
+from contextlib import asynccontextmanager
 from pathlib import Path
+from time import time
 
 import pytest
 
@@ -22,11 +25,12 @@ ESTIMATE = "sensor.runxin_estimated_salt_remaining"
 RESIN_INPUT = "input_number.runxin_resin_cycles_correction"
 RESIN_CORRECT = "script.runxin_correct_resin_estimate"
 RESIN_ESTIMATE = "sensor.runxin_estimated_resin_cycles"
+ALERT_LATCH = "input_boolean.runxin_test_alert"
+SALT_SIGNAL = "binary_sensor.test_salt"
+STATION = "sensor.test_station"
 
-
-@pytest.mark.asyncio
-async def test_salt_and_resin_share_observed_cycles_but_keep_separate_baselines(tmp_path):
-    config = load_yaml_dict(DASHBOARD / "runxin-salt-package.yaml")
+@asynccontextmanager
+async def running_ha(config, tmp_path):
     hass = HomeAssistant(str(tmp_path))
     loader.async_setup(hass)
     hass.config.skip_pip = True
@@ -42,6 +46,28 @@ async def test_salt_and_resin_share_observed_cycles_but_keep_separate_baselines(
         await hass.async_start()
         await hass.async_block_till_done()
 
+        yield hass, call
+    finally:
+        await hass.async_stop(force=True)
+
+
+def expand_blueprint(file, inputs):
+    blueprint = Blueprint(
+        load_yaml_dict(DASHBOARD / "blueprints" / file),
+        expected_domain="automation",
+        schema=BLUEPRINT_SCHEMA,
+    )
+    instance = BlueprintInputs(
+        blueprint, {"use_blueprint": {"path": file, "input": inputs}}
+    )
+    instance.validate()
+    return instance.async_substitute()
+
+
+@pytest.mark.asyncio
+async def test_salt_and_resin_share_observed_cycles_but_keep_separate_baselines(tmp_path):
+    config = load_yaml_dict(DASHBOARD / "runxin-salt-package.yaml")
+    async with running_ha(config, tmp_path) as (hass, call):
         assert hass.states.get(ESTIMATE).state == "unavailable"
         assert hass.states.get(RESIN_ESTIMATE).state == "unavailable"
         await call("input_number", "set_value", DOSE, value=2.5)
@@ -74,19 +100,99 @@ async def test_salt_and_resin_share_observed_cycles_but_keep_separate_baselines(
         await call("counter", "reset", CYCLES)
         assert hass.states.get(ESTIMATE).state == "unavailable"
         assert hass.states.get(RESIN_ESTIMATE).state == "unavailable"
-    finally:
-        await hass.async_stop(force=True)
+        for _ in range(3):
+            await call("counter", "increment", CYCLES)
+        assert hass.states.get(ESTIMATE).state == "unavailable"
+        assert hass.states.get(RESIN_ESTIMATE).state == "unavailable"
+
+        await call("script", "turn_on", CORRECT)
+        await call("script", "turn_on", RESIN_CORRECT)
+        await call("counter", "increment", CYCLES)
+        await call("counter", "increment", CYCLES)
+        assert float(hass.states.get(ESTIMATE).state) == 0
+        assert hass.states.get(RESIN_ESTIMATE).state == "2"
+        # A decrease above both baselines would previously have raised salt.
+        await call("counter", "decrement", CYCLES)
+        assert hass.states.get(ESTIMATE).state == "unavailable"
+        assert hass.states.get(RESIN_ESTIMATE).state == "unavailable"
+    async with running_ha(config, tmp_path) as (hass, call):
+        # The invalidation persists, as does the counter, across an HA restart.
+        assert hass.states.get(CYCLES).state == "4"
+        await call("counter", "increment", CYCLES)
+        assert hass.states.get(ESTIMATE).state == "unavailable"
+        assert hass.states.get(RESIN_ESTIMATE).state == "unavailable"
+
+
+@pytest.mark.asyncio
+async def test_legacy_pause_two_cannot_count_as_a_regeneration(tmp_path):
+    def observer(phase):
+        return expand_blueprint("runxin-observed-regeneration.yaml", {
+            "operating_status": STATION, "final_phase": phase, "cycle_counter": CYCLES,
+        })
+
+    config = {
+        "counter": {"runxin_salt_observed_cycles": {}},
+        "automation": [observer("pause_2"), observer("fast_rinse")],
+    }
+    async with running_ha(config, tmp_path) as (hass, _):
+        for station, expected in [("pause_2", 0), ("in_service", 0), ("fast_rinse", 0), ("in_service", 1)]:
+            hass.states.async_set(STATION, station)
+            await hass.async_block_till_done()
+            assert hass.states.get(CYCLES).state == str(expected)
+
+
+@pytest.mark.asyncio
+async def test_salt_alert_latches_across_disconnects_and_rearms_after_off(tmp_path):
+    notifications = "counter.test_salt_notifications"
+    automation = expand_blueprint("runxin-salt-alert.yaml", {
+        "salt_signal": SALT_SIGNAL, "alert_latch": ALERT_LATCH, "notify_in_ha": False,
+        "notify_actions": [{"action": "counter.increment", "target": {"entity_id": notifications}}],
+    })
+    automation["alias"] = "Test salt alert"
+    # Inject an already aged sample without waiting a minute for the state timer.
+    automation["triggers"][0]["for"] = {"milliseconds": 25}
+    config = {
+        "automation": [automation],
+        "counter": {"test_salt_notifications": {}},
+        "input_boolean": {"runxin_test_alert": {}},
+    }
+    async with running_ha(config, tmp_path) as (hass, call):
+        async def change(state, expected, latch, *, age=61):
+            hass.states.async_set(SALT_SIGNAL, state, timestamp=time() - age)
+            await asyncio.sleep(0.05)
+            await hass.async_block_till_done()
+            assert hass.states.get(notifications).state == str(expected)
+            assert hass.states.get(ALERT_LATCH).state == latch
+
+        await change("off", 0, "off")
+        await call("automation", "trigger", "automation.test_salt_alert")
+        assert hass.states.get(notifications).state == "1"
+        assert hass.states.get(ALERT_LATCH).state == "off"
+        await change("on", 1, "off", age=0)  # A transient warning is ignored.
+        await change("off", 1, "off")
+        await change("on", 2, "on")
+        await change("unavailable", 2, "on")
+        await change("on", 2, "on")
+        await change("off", 2, "off")
+        await change("on", 3, "on")
+    async with running_ha(config, tmp_path) as (hass, _):
+        assert hass.states.get(ALERT_LATCH).state == "on"
+        hass.states.async_set(SALT_SIGNAL, "on", timestamp=time() - 61)
+        await asyncio.sleep(0.05)
+        await hass.async_block_till_done()
+        assert hass.states.get(notifications).state == "3"
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("file", "inputs"),
     [
-        ("runxin-salt-alert.yaml", {"salt_signal": "binary_sensor.test_salt"}),
+        ("runxin-salt-alert.yaml", {"salt_signal": SALT_SIGNAL, "alert_latch": ALERT_LATCH}),
         (
             "runxin-salt-alert.yaml",
             {
-                "salt_signal": "binary_sensor.test_salt",
+                "salt_signal": SALT_SIGNAL,
+                "alert_latch": ALERT_LATCH,
                 "notify_in_ha": False,
                 "notify_actions": [
                     {"action": "notify.mobile_app_test_phone",
@@ -105,13 +211,4 @@ async def test_salt_and_resin_share_observed_cycles_but_keep_separate_baselines(
     ],
 )
 async def test_salt_blueprints_instantiate_as_native_automations(file, inputs):
-    blueprint = Blueprint(
-        load_yaml_dict(DASHBOARD / "blueprints" / file),
-        expected_domain="automation",
-        schema=BLUEPRINT_SCHEMA,
-    )
-    instance = BlueprintInputs(
-        blueprint, {"use_blueprint": {"path": file, "input": inputs}}
-    )
-    instance.validate()
-    PLATFORM_SCHEMA(instance.async_substitute())
+    PLATFORM_SCHEMA(expand_blueprint(file, inputs))

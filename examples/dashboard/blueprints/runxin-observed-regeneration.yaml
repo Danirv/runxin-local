@@ -24,8 +24,6 @@ blueprint:
               value: fast_rinse
             - label: Brine refill
               value: brine_refill
-            - label: Pause 2
-              value: pause_2
             - label: Salt dissolving
               value: salt_dissolving
     cycle_counter:
@@ -42,6 +40,11 @@ triggers:
     to: in_service
 
 actions:
+  # Older instances can still pass pause_2. Reject it and require a real trigger.
+  - condition: template
+    value_template: >-
+      {{ trigger is defined and trigger.from_state is defined and trigger.from_state
+         and trigger.from_state.state in ['fast_rinse', 'brine_refill', 'salt_dissolving'] }}
   - action: counter.increment
     target:
       entity_id: !input cycle_counter

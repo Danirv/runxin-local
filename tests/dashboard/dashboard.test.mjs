@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const source = readFileSync(new URL("../../examples/dashboard/runxin-dashboard.js", import.meta.url));
-const { generateDashboard, hourlyWaterUse, recorderWaterUse, waterEstimate, resinEstimate } =
+const { generateDashboard, hourlyWaterUse, recorderWaterUse, waterEstimate, resinEstimate, resolveCardFeatures } =
   await import("data:text/javascript;base64," + source.toString("base64"));
 
 function entity(device_id, entity_id, translation_key, opts = {}) {
@@ -41,6 +41,47 @@ function deepCards(cards) {
 }
 const cardsIn = (view) => deepCards(view.sections.flatMap((s) => s.cards));
 const actionCards = (view) => cardsIn(view).filter((c) => c.type === "shortcut");
+
+test("cold dashboard waits for the configured optional cards", async () => {
+  const defined = new Set();
+  const requested = [];
+  const registry = {
+    get: (tag) => defined.has(tag),
+    async whenDefined(tag) {
+      requested.push(tag);
+      await Promise.resolve();
+      defined.add(tag);
+    },
+  };
+  const client = { async callWS(msg) {
+    assert.deepEqual(msg, { type: "lovelace/resources/list" });
+    return [{ url: "/hacsfiles/lovelace-mushroom/mushroom.js?hacstag=123" },
+      { url: "/hacsfiles/apexcharts-card/apexcharts-card.js#v2" }];
+  } };
+  const actual = await resolveCardFeatures(client, registry);
+  assert.deepEqual(requested, ["mushroom-template-card", "apexcharts-card"]);
+  assert.deepEqual(actual, { mushroom: true, apex: true });
+  const warm = await resolveCardFeatures({ callWS() { throw Error("already loaded"); } }, registry);
+  assert.deepEqual(warm, actual);
+});
+
+test("native cards survive missing or broken optional resources", async () => {
+  const requested = [];
+  const registry = {
+    get: (tag) => tag === "mushroom-template-card",
+    whenDefined(tag) { requested.push(tag); return new Promise(() => {}); },
+  };
+  const fallback = { mushroom: true, apex: false };
+  assert.deepEqual(await resolveCardFeatures({ callWS: async () => [] }, registry), fallback);
+  assert.deepEqual(requested, []);
+  assert.deepEqual(await resolveCardFeatures({ callWS: async () => {
+    throw Error("resource listing unavailable");
+  } }, registry), fallback);
+  assert.deepEqual(await resolveCardFeatures({ callWS: async () => [
+    { url: "/local/apexcharts-card.js" },
+  ] }, registry, 10), fallback);
+  assert.deepEqual(requested, ["apexcharts-card"]);
+});
 
 test("renamed entities, model capabilities and locale-specific chart titles", async () => {
   const d = await generateDashboard({}, hass("ca-ES"), features);
