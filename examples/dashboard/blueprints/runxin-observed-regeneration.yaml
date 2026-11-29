@@ -1,0 +1,49 @@
+blueprint:
+  name: Runxin Local — count observed regeneration cycles
+  description: >-
+    Increment a local counter when the selected softener returns to service
+    from a final regeneration phase you have verified on your own unit.
+    Polling or downtime can miss a transition. No command is sent to the softener.
+  domain: automation
+  homeassistant:
+    min_version: "2026.10.0"
+  input:
+    operating_status:
+      name: Runxin Local operating status
+      selector:
+        entity:
+          filter:
+            - integration: ypsilon_local
+              domain: sensor
+    final_phase:
+      name: Last phase observed before the valve returns to service
+      selector:
+        select:
+          options:
+            - label: Fast rinse
+              value: fast_rinse
+            - label: Brine refill
+              value: brine_refill
+            - label: Pause 2
+              value: pause_2
+            - label: Salt dissolving
+              value: salt_dissolving
+    cycle_counter:
+      name: Counter for this softener
+      selector:
+        entity:
+          filter:
+            - domain: counter
+
+triggers:
+  - trigger: state
+    entity_id: !input operating_status
+    from: !input final_phase
+    to: in_service
+
+actions:
+  - action: counter.increment
+    target:
+      entity_id: !input cycle_counter
+
+mode: queued

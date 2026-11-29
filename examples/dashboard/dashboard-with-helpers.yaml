@@ -18,5 +18,8 @@ strategy:
     salt_calibration_cycles: input_number.example_salt_calibration_cycles
     register_salt_bag: script.example_register_salt_bag
     calibrate_salt: script.example_calibrate_salt
+    salt_corrected_kg: input_number.example_salt_corrected_kg
+    correct_salt: script.example_correct_salt_estimate
+    salt_dose_setting: input_number.example_salt_dose_setting
     resin_life: sensor.example_estimated_resin_life
     resin_remaining: sensor.example_regenerations_to_resin_reminder

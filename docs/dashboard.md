@@ -43,3 +43,27 @@ If you already track those values, copy [dashboard-with-helpers.yaml](../example
 | Estimated resin progress | `resin_life`, `resin_remaining`: your own estimates to the configured reminder, derived from comparable observed cycle counts. The native threshold is not an actual lifetime guarantee. |
 
 See [Usage](usage.md) for data meanings, units and model-specific controls.
+
+## Optional salt estimate package
+
+**Estimated salt remaining** appears under **Current status**. An estimated 10 kg and an active controller warning can coexist. The estimate follows the local stock model; the warning is a separate signal from the controller. A warning does not set the estimate to zero.
+
+1. For **one tank**, install the [salt package](../examples/dashboard/runxin-salt-package.yaml) as `/config/packages/runxin_salt.yaml`. If you have not enabled [packages](https://www.home-assistant.io/docs/configuration/packages/), add `packages: !include_dir_named packages` under `homeassistant:` in `configuration.yaml`. Validate the configuration and restart HA.
+2. Copy the [observed cycle blueprint](../examples/dashboard/blueprints/runxin-observed-regeneration.yaml) to `/config/blueprints/automation/runxin_local/`, reload automations and create one from the blueprint. Select the softener's **Operating status**, `counter.runxin_salt_observed_cycles`, and the last phase you have **observed** before your unit returns to service. Polling or downtime can miss a transition. An existing reliable counter can be reused by adapting the package references; do not increment the same counter from two observers.
+3. Add `salt_package: true` under the dashboard's `strategy:`. If you have multiple softeners, also set `device_id` for the tank using this package. The dashboard uses the package's default entity IDs; use the `helpers` configuration if you have renamed them.
+4. In **Salt**, enter the nominal salt used per regeneration and your current estimate of the kilograms in the tank. Click **Correct salt estimate** to save those values and the current count as the new reference. Repeat after checking the tank or adding salt. The correction does not reset the counter or write to the controller. A dose change takes effect when you save a new reference.
+
+The **I added a 25 kg bag** action reports the amount to the controller separately. The package does not assume this adds exactly 25 kg to the local estimate. If you have your own salt model, use its `salt_stock` helper instead and optionally provide `salt_corrected_kg` and `correct_salt` for your local correction.
+
+## Salt warning notifications
+
+Copy the [salt notification blueprint](../examples/dashboard/blueprints/runxin-salt-alert.yaml) into the same blueprint directory and create an automation. Select one native alarm or reminder from your device. To follow both signals, create a separate automation and use distinct messages. The automation follows the controller signal when it stays on for one minute, regardless of the estimate.
+
+The default action creates a Home Assistant notification. Add a **Companion App** action under **Additional notification actions** for a mobile push. Turn off **Keep a notification in Home Assistant** if you only want the push. Select your own phone and set the title and message in the language you prefer. The action can reuse these data fields:
+
+```yaml
+title: "{{ runxin_alert_title }}"
+message: "{{ runxin_alert_message }}"
+```
+
+Use **Run actions** to test delivery without simulating a warning or sending a command to the softener.

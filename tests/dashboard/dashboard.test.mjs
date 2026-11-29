@@ -97,3 +97,21 @@ test("omits ambiguous write targets and explains an empty registry", async () =>
   const empty = await generateDashboard({}, hass("es", []), features);
   assert.match(empty.views[0].cards[0].content, /No se ha encontrado/);
 });
+
+test("salt estimate appears under Current status and correction is a separate local action", async () => {
+  const states = Object.fromEntries([
+    "sensor.runxin_estimated_salt_remaining", "input_number.runxin_salt_corrected_kg",
+    "input_number.runxin_salt_nominal_dose", "script.runxin_correct_salt_estimate",
+  ].map((id) => [id, {}]));
+  const unscoped = await generateDashboard({ salt_package: true }, hass("ca", entries, states), features);
+  assert.ok(!JSON.stringify(unscoped).includes("sensor.runxin_estimated_salt_remaining"));
+  const scoped = await generateDashboard({ salt_package: true, device_id: "a" }, hass("ca", entries, states), features);
+  const firstSection = scoped.views[0].sections[0].cards;
+  assert.equal(firstSection[0].heading, "Estat actual");
+  assert.equal(firstSection[2].entity, "sensor.runxin_estimated_salt_remaining");
+  const actions = actionCards(scoped.views[0]).map((c) => c.tap_action);
+  assert.ok(actions.some((action) => action.perform_action === "script.turn_on" &&
+    action.target.entity_id === "script.runxin_correct_salt_estimate"));
+  assert.ok(actions.some((action) => action.perform_action === "number.set_value" &&
+    action.target.entity_id === salt.entity_id && action.data.value === 25));
+});

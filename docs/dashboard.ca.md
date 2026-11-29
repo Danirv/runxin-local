@@ -43,3 +43,27 @@ Si ja els tens, copia [dashboard-with-helpers.yaml](../examples/dashboard/dashbo
 | Progrés estimat de resina | `resin_life` i `resin_remaining`: estimacions fins al llindar configurat, derivades de cicles observats comparables. El llindar natiu no garanteix la vida útil real. |
 
 Consulta la [guia d’ús](usage.ca.md) per al significat de les lectures i els controls de cada model.
+
+## Estimació de sal amb el paquet opcional
+
+L’**estimació de sal restant** apareix a **Estat actual**, just sota el resum. Un avís natiu del controlador i una estimació de 10 kg es poden donar alhora: el primer és un senyal del controlador (recordatori o alarma, segons l’entitat); la segona és una estimació de l’estoc físic. L’avís no posa l’estimació a zero.
+
+1. Per a **un dipòsit**, instal·la el [paquet de sal](../examples/dashboard/runxin-salt-package.yaml) a HA. Si no fas servir [paquets](https://www.home-assistant.io/docs/configuration/packages/), afegeix `packages: !include_dir_named packages` dins el bloc `homeassistant:` de `configuration.yaml`. Desa el fitxer a `/config/packages/runxin_salt.yaml`, valida la configuració i reinicia HA.
+2. Afegeix el [blueprint de regeneracions observades](../examples/dashboard/blueprints/runxin-observed-regeneration.yaml) a `/config/blueprints/automation/runxin_local/`. Recarrega les automatitzacions, crea’n una amb el blueprint i tria l’entitat **Estat operatiu**, el comptador `counter.runxin_salt_observed_cycles` i l’última fase que hagis **observat** abans que el teu equip torni a servei. El comptador registra aquesta transició; si HA no l’arriba a llegir o està aturat, pot perdre el cicle. Si ja tens un comptador fiable, pots adaptar les referències del paquet i reutilitzar-lo; evita dos comptadors o dues automatitzacions que incrementin el mateix recompte.
+3. Afegeix `salt_package: true` sota `strategy:` al dashboard. Si tens més d’un descalcificador, indica també el `device_id` del dipòsit que estàs associant. El dashboard troba els helpers del paquet amb els IDs de sèrie; si els has reanomenat, usa el bloc `helpers` de l’exemple.
+4. A **Sal**, indica el consum nominal **per regeneració** del teu equip i els quilos que calcules que hi ha ara. Prem **Corregir estimació de sal**. Pots repetir aquest pas quan miris el dipòsit o afegeixis sal. Això desa els quilos, la dosi i el recompte actuals com a referència; no reinicia el comptador ni modifica el controlador. Els canvis de dosi s’apliquen en desar una nova referència.
+
+El botó **He afegit un sac de 25 kg** i la correcció local són accions diferents. El paquet no assumeix que carregar 25 kg faci pujar l’estoc estimat exactament 25 kg. Si ja fas servir el teu propi model de sal, no cal instal·lar el paquet: associa `salt_stock` perquè surti a dalt, i opcionalment `salt_corrected_kg` i `correct_salt` per al teu ajust local.
+
+## Notificació d’avís de sal
+
+Afegeix el [blueprint d’avís](../examples/dashboard/blueprints/runxin-salt-alert.yaml) al mateix directori de blueprints i crea’n una automatització. Tria l’alarma o el recordatori natiu que vols seguir —comença per **l’entitat que has vist activar-se**. Si vols seguir els dos senyals, crea una automatització per cadascun amb un text diferent. El blueprint avisa quan el senyal es manté actiu un minut; no usa cap llindar sobre els quilos estimats.
+
+Per defecte crea una notificació dins de HA. Per rebre-la al telèfon, afegeix una acció de la **Companion App** a **Additional notification actions**. Si només vols l’avís al mòbil, desactiva **Keep a notification in Home Assistant**. Pots aprofitar aquests camps al missatge de l’acció:
+
+```yaml
+title: "{{ runxin_alert_title }}"
+message: "{{ runxin_alert_message }}"
+```
+
+Configura el destinatari i posa els textos en l’idioma que vulguis. Prova-ho amb **Executar accions** a l’automatització; no cal simular una falta de sal ni enviar cap ordre al descalcificador.

@@ -43,3 +43,27 @@ Si ya dispones de ellos, copia [dashboard-with-helpers.yaml](../examples/dashboa
 | Progreso estimado de la resina | `resin_life` y `resin_remaining`: estimaciones hasta el umbral configurado, derivadas de ciclos observados comparables. El umbral nativo no garantiza la vida útil real. |
 
 Consulta la [guía de uso](usage.es.md) para el significado de las lecturas y los controles por modelo.
+
+## Paquete opcional de estimación de sal
+
+La **sal estimada restante** aparece en **Estado actual**. La estimación puede indicar 10 kg y el controlador puede emitir un aviso al mismo tiempo. El aviso del controlador y la estimación local son datos independientes: el aviso no pone a cero el cálculo.
+
+1. Para **un depósito**, instala el [paquete de sal](../examples/dashboard/runxin-salt-package.yaml) en `/config/packages/runxin_salt.yaml`. Si no tienes [paquetes](https://www.home-assistant.io/docs/configuration/packages/), añade `packages: !include_dir_named packages` bajo `homeassistant:` en `configuration.yaml`. Valida la configuración y reinicia HA.
+2. Copia el [blueprint de ciclos observados](../examples/dashboard/blueprints/runxin-observed-regeneration.yaml) a `/config/blueprints/automation/runxin_local/`, recarga las automatizaciones y crea una con el blueprint. Elige **Estado operativo**, `counter.runxin_salt_observed_cycles` y la última fase que hayas **observado** antes de que tu equipo vuelva al servicio. El sondeo o una parada de HA pueden perder transiciones. Si ya tienes un contador fiable, puedes adaptar las referencias del paquete; evita dos automatizaciones que incrementen el mismo contador.
+3. Añade `salt_package: true` bajo `strategy:` en el panel. Si tienes varios equipos, indica también el `device_id` del que usa este paquete. Si has renombrado sus entidades, usa la configuración `helpers`.
+4. En **Sal**, indica el consumo nominal por regeneración y los kilos estimados que hay ahora. Pulsa **Corregir estimación de sal** para guardar esos datos y el recuento actual como referencia. Puedes repetirlo tras revisar o cargar sal. La corrección no reinicia el contador ni cambia el controlador. La dosis nueva se aplica al guardar otra referencia.
+
+**He añadido un saco de 25 kg** comunica la cantidad al controlador por separado. El paquete no presupone que añadir un saco aumente la estimación exacta en 25 kg. Si ya usas una estimación propia, puedes vincular `salt_stock` y, opcionalmente, `salt_corrected_kg` y `correct_salt`.
+
+## Notificación de aviso de sal
+
+Copia el [blueprint de aviso](../examples/dashboard/blueprints/runxin-salt-alert.yaml) en el mismo directorio y crea una automatización. Elige la alarma o el recordatorio nativo; para seguir los dos, crea una automatización por señal con mensajes distintos. El aviso se envía si el controlador mantiene la señal activa un minuto, independientemente de los kilos estimados.
+
+La acción por defecto crea una notificación en HA. Añade una acción de la **Companion App** en **Additional notification actions** para el aviso al móvil. Desactiva **Keep a notification in Home Assistant** si solo quieres el aviso al móvil. Selecciona tu teléfono y el idioma del texto. Puedes reutilizar estos campos:
+
+```yaml
+title: "{{ runxin_alert_title }}"
+message: "{{ runxin_alert_message }}"
+```
+
+Usa **Ejecutar acciones** para probar la entrega sin simular el aviso ni enviar órdenes al descalcificador.

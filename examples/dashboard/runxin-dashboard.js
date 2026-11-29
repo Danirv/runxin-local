@@ -30,6 +30,7 @@ const LOCALES = {
     saltUsed: "Estimated salt used", saltDose: "Nominal salt per cycle",
     sinceSalt: "Regenerations since last refill", stockInput: "Estimated salt currently in the tank",
     applyCalibration: "Apply salt calibration", calibrationConfirm: "Initialize the local estimate with the entered values?",
+    correctSalt: "Correct salt estimate", correctionConfirm: "Use the entered kilograms as the new local estimate? This does not reset the cycle count or send a command to the softener.",
     resinLife: "Estimated progress to the resin reminder", resinRemaining: "Regenerations to resin reminder",
     resinTarget: "Controller resin reminder threshold", configured: "Controller settings",
     needed: "Install Mushroom for the summaries and ApexCharts Card for the enhanced graphs. Native cards are used when those resources are not loaded.",
@@ -61,6 +62,7 @@ const LOCALES = {
     saltUsed: "Sal gastada estimada", saltDose: "Sal nominal per cicle",
     sinceSalt: "Regeneracions des de l’última càrrega", stockInput: "Sal que estimes que queda ara al dipòsit",
     applyCalibration: "Aplicar calibratge de sal", calibrationConfirm: "Inicialitzar l’estimació local amb els valors introduïts?",
+    correctSalt: "Corregir estimació de sal", correctionConfirm: "Fer servir els quilos introduïts com a nova estimació local? Es conserva el comptador de cicles i no s’envia cap ordre al descalcificador.",
     resinLife: "Progrés estimat fins al recordatori de resina", resinRemaining: "Regeneracions fins al recordatori de resina",
     resinTarget: "Llindar de recordatori de resina del controlador", configured: "Ajustos del controlador",
     needed: "Instal·la Mushroom per als resums i ApexCharts Card per als gràfics avançats. Si aquests recursos no estan carregats, es fan servir targetes natives.",
@@ -92,6 +94,7 @@ const LOCALES = {
     saltUsed: "Sal consumida estimada", saltDose: "Sal nominal por ciclo",
     sinceSalt: "Regeneraciones desde la última carga", stockInput: "Sal que estimas que queda ahora en el depósito",
     applyCalibration: "Aplicar calibración de sal", calibrationConfirm: "¿Inicializar la estimación local con los valores introducidos?",
+    correctSalt: "Corregir estimación de sal", correctionConfirm: "¿Usar los kilos introducidos como nueva estimación local? Se conserva el contador de ciclos y no se envía ninguna orden al descalcificador.",
     resinLife: "Progreso estimado hasta el recordatorio de resina", resinRemaining: "Regeneraciones hasta el recordatorio de resina",
     resinTarget: "Umbral de recordatorio de resina del controlador", configured: "Ajustes del controlador",
     needed: "Instala Mushroom para los resúmenes y ApexCharts Card para los gráficos avanzados. Si esos recursos no están cargados, se usan tarjetas nativas.",
@@ -128,7 +131,14 @@ const HELPERS = {
   salt_stock: "sensor", salt_used: "sensor", salt_per_cycle: "sensor", salt_cycles: "counter",
   salt_initialized: "input_boolean", salt_calibration_kg: "input_number",
   salt_calibration_cycles: "input_number", register_salt_bag: "script", calibrate_salt: "script",
+  salt_corrected_kg: "input_number", correct_salt: "script", salt_dose_setting: "input_number",
   resin_life: "sensor", resin_remaining: "sensor",
+};
+const SALT_PACKAGE_ENTITIES = {
+  salt_stock: "sensor.runxin_estimated_salt_remaining",
+  salt_corrected_kg: "input_number.runxin_salt_corrected_kg",
+  salt_dose_setting: "input_number.runxin_salt_nominal_dose",
+  correct_salt: "script.runxin_correct_salt_estimate",
 };
 const MORE = { action: "more-info" };
 const FULL = { columns: 12, rows: "auto" };
@@ -171,7 +181,8 @@ export function discoverDevices(entries) {
 
 function helperEntities(config, id, states, allowShared) {
   const overrides = allowShared ? config.helpers : undefined;
-  const settings = { ...overrides, ...config.helpers_by_device?.[id] };
+  const defaults = allowShared && config.salt_package === true ? SALT_PACKAGE_ENTITIES : undefined;
+  const settings = { ...defaults, ...overrides, ...config.helpers_by_device?.[id] };
   return Object.fromEntries(Object.entries(HELPERS).flatMap(([key, domain]) => {
     const entity = settings[key];
     return typeof entity === "string" && ENTITY_ID.test(entity) && entity.startsWith(domain + ".") && states[entity]
@@ -312,16 +323,29 @@ function historicalRegenerations(h, t, mushroom) {
 function estimatedSalt(h, t, mushroom) {
   const { salt_stock: stock, salt_used: used, salt_per_cycle: dose, salt_cycles: cycles, salt_initialized: initialized } = h;
   const rows = [[t.saltStock, stock], [t.saltUsed, used], [t.saltDose, dose], [t.sinceSalt, cycles]];
-  // Don't show an uncalibrated estimate; native salt readings remain separate.
-  if (!initialized || !stock) return [];
+  // The optional package's sensor is unavailable until calibrated. Other
+  // installations can additionally gate their estimate on a ready flag.
+  if (!stock) return [];
   const cards = mushroom ? [summary(
     t.saltStock + " · " + display(stock),
     rows.slice(1).filter(([, id]) => id).map(([label, id]) => label + ": " + display(id)).join(" · "),
     "mdi:shaker-outline", [stock, used, dose, cycles],
   )] : basicRows(rows);
+  if (!initialized) return cards;
   return [
     ...cards.map((card) => conditional(initialized, "on", card)),
     conditional(initialized, "off", { type: "markdown", content: t.notCalibrated }),
+  ];
+}
+
+function correctSalt(h, t) {
+  if (!h.salt_corrected_kg || !h.correct_salt) return [];
+  return [
+    inputTile(h.salt_corrected_kg, t.stockInput),
+    h.salt_dose_setting ? inputTile(h.salt_dose_setting, t.saltDose) : null,
+    action(h.correct_salt, t.correctSalt, t.stockInput, "mdi:tune-variant", "blue",
+      "script.turn_on", null, t.correctionConfirm, t, h.salt_dose_setting
+        ? [{ condition: "numeric_state", entity: h.salt_dose_setting, above: 0 }] : []),
   ];
 }
 
@@ -339,6 +363,7 @@ function calibrateSalt(h, t) {
 function buildView(id, e, h, hass, t, config, features) {
   const { mushroom, apex } = features;
   const device = hass.devices?.[id];
+  const [status, ...statusDetails] = currentStatus(e, t, mushroom);
   const schedule = e.regenerating_trigger_time || e.reference_schedule || e.wash_initiation_time;
   const clock = e.device_clock || e.reference_clock;
   const salt = e.salt_addition || e.reference_salt;
@@ -358,7 +383,7 @@ function buildView(id, e, h, hass, t, config, features) {
     path: "runxin-" + id, icon: ICON, max_columns: 2, dense_section_placement: false, cards: [],
     sections: [
       section(t.now, [
-        ...currentStatus(e, t, mushroom), tile(e.vacation_status),
+        status, ...estimatedSalt(h, t, mushroom), ...statusDetails, tile(e.vacation_status),
         ...(!mushroom || !apex ? [{ type: "markdown", content: t.needed }] : []),
       ]),
       section(t.water, [
@@ -379,8 +404,9 @@ function buildView(id, e, h, hass, t, config, features) {
         durations.length ? { type: "entities", title: t.duration, entities: durations, show_header_toggle: false, grid_options: FULL } : null,
       ]),
       section(t.salt, [
-        ...estimatedSalt(h, t, mushroom), saltAction, tile(salt, t.added),
+        saltAction, tile(salt, t.added),
         alertCard("salt_shortage_reminder"), alertCard("salt_shortage_alarm"),
+        ...correctSalt(h, t),
       ]),
       section(t.maintenance, [
         tile(e.resin_volume), tile(e.resin_regeneration_alarm_number, t.resinTarget), tile(e.filter_work_days),

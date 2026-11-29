@@ -1,0 +1,72 @@
+blueprint:
+  name: Runxin Local — controller salt alert
+  description: >-
+    Notify when the selected native Runxin Local salt alarm or reminder stays
+    on for one minute. The notification follows the controller signal and never
+    depends on the dashboard's estimated salt in kilograms.
+  domain: automation
+  homeassistant:
+    min_version: "2026.10.0"
+  input:
+    salt_signal:
+      name: Native salt alarm or reminder
+      description: Select one of the Runxin Local device's binary sensors for salt.
+      selector:
+        entity:
+          filter:
+            - integration: ypsilon_local
+              domain: binary_sensor
+    notification_title:
+      name: Notification title
+      default: Check the water softener's salt
+      selector:
+        text:
+    notification_message:
+      name: Notification message
+      default: The controller raised a salt warning. Check the tank and the controller display.
+      selector:
+        text:
+    notify_in_ha:
+      name: Keep a notification in Home Assistant
+      default: true
+      selector:
+        boolean:
+    notify_actions:
+      name: Additional notification actions
+      description: >-
+        Add a Companion App notification action to get a push. You can reuse
+        the variables runxin_alert_title and runxin_alert_message.
+      default: []
+      selector:
+        action:
+
+variables:
+  runxin_alert_entity: !input salt_signal
+  runxin_alert_title: !input notification_title
+  runxin_alert_message: !input notification_message
+  runxin_notify_in_ha: !input notify_in_ha
+
+triggers:
+  - trigger: state
+    entity_id: !input salt_signal
+    to: "on"
+    for: "00:01:00"
+
+conditions:
+  - condition: state
+    entity_id: !input salt_signal
+    state: "on"
+
+actions:
+  - if:
+      - condition: template
+        value_template: "{{ runxin_notify_in_ha }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          title: "{{ runxin_alert_title }}"
+          message: "{{ runxin_alert_message }}"
+          notification_id: "{{ 'runxin_salt_' ~ runxin_alert_entity }}"
+  - sequence: !input notify_actions
+
+mode: single
