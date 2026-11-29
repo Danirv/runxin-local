@@ -8,7 +8,7 @@ Per a **un descalcificador**, comença pel dashboard base: detecta l’aparell a
 
 - **Gràfics avançats i resums:** ApexCharts i Mushroom. Les gràfiques natives ja funcionen sense aquests complements.
 - **Avisos al mòbil:** configura el [blueprint de notificació](#notificació-davís-de-sal). És independent dels helpers i funciona també sense el dashboard.
-- **Quilos de sal estimats:** reaprofita els [helpers que ja tens](#estimacions-opcionals-de-casa) o instal·la el [paquet opcional](#estimació-de-sal-amb-el-paquet-opcional).
+- **Estimacions de sal i resina:** reaprofita els [helpers que ja tens](#estimacions-opcionals-de-casa) o instal·la el [paquet opcional de manteniment](#paquet-opcional-de-manteniment).
 
 ## Instal·lació
 
@@ -31,13 +31,14 @@ En una primera prova, comprova que la vista mostra el teu equip i que apareixen 
 ## Gràfics i controls
 
 - **Consum diari** per canvis diaris de les estadístiques del comptador, **cabal** de les últimes 12 hores i **capacitat restant** dels últims set dies. Cal que [Recorder](https://www.home-assistant.io/integrations/recorder/) enregistri les entitats i hagi tingut temps de recollir dades. Els gràfics natius tenen un estil i una agregació diferents dels d’ApexCharts.
+- **Autonomia estimada** apareix si el model dona lectures de consum diari i de capacitat restant. Divideix la capacitat actual pel consum diari mitjà de Recorder, amb un màxim de set dies i un mínim de 24 hores seguides d’estadístiques comparables. No cal cap helper. Si no hi ha prou historial, el consum mitjà és zero o la capacitat actual no està disponible, no mostra cap nombre de dies. És una estimació segons el consum recent; el controlador pot regenerar abans.
 - **Regeneració i rellotge** utilitzen els controls de Runxin Local. La regeneració demana confirmació i la integració valida l’estat abans d’enviar l’ordre. Si el model no ofereix un control, no es mostra. Les lectures absents no es converteixen en zero.
 - **He afegit un sac de 25 kg** apareix si el model exposa l’ajust de sal. Prem-lo després d’afegir el sac físicament: fixa a **25 kg** el valor comunicat al controlador. No suma quilos al valor anterior ni mesura la sal restant. Els avisos del controlador es mostren a banda.
 - **Resina** mostra el volum configurat i el llindar del recordatori si estan disponibles. Cap dels dos és una mesura física ni un recompte de cicles completats.
 
 ## Notificació d’avís de sal
 
-Afegeix el [blueprint d’avís](../examples/dashboard/blueprints/runxin-salt-alert.yaml) al mateix directori de blueprints i crea’n una automatització. Tria l’alarma o el recordatori natiu que vols seguir —comença per **l’entitat que has vist activar-se**. Si vols seguir els dos senyals, crea una automatització per cadascun amb un text diferent. El blueprint avisa quan el senyal passa a actiu i es manté així un minut. Si ja era actiu en crear l’automatització, no arriba cap avís automàtic fins a la pròxima activació; pots usar **Executar accions**. El minut d’espera es perd en reiniciar HA o recarregar automatitzacions. L’avís no usa cap llindar de quilos estimats.
+Afegeix el [blueprint d’avís](../examples/dashboard/blueprints/runxin-salt-alert.yaml) a `/config/blueprints/automation/runxin_local/`, recarrega les automatitzacions i crea’n una automatització. Tria l’alarma o el recordatori natiu que vols seguir —comença per **l’entitat que has vist activar-se**. Si vols seguir els dos senyals, crea una automatització per cadascun amb un text diferent. El blueprint avisa quan el senyal passa a actiu i es manté així un minut. Si ja era actiu en crear l’automatització, no arriba cap avís automàtic fins a la pròxima activació; pots usar **Executar accions**. El minut d’espera es perd en reiniciar HA o recarregar automatitzacions. L’avís no usa cap llindar de quilos estimats.
 
 Per defecte crea una notificació dins de HA. Per rebre-la al telèfon, afegeix una acció de la **Companion App** a **Additional notification actions**. Si només vols l’avís al mòbil, desactiva **Keep a notification in Home Assistant**. Pots aprofitar aquests camps al missatge de l’acció:
 
@@ -48,26 +49,31 @@ message: "{{ runxin_alert_message }}"
 
 Configura el destinatari i posa els textos en l’idioma que vulguis. Prova-ho amb **Executar accions** a l’automatització; no cal simular una falta de sal ni enviar cap ordre al descalcificador.
 
-## Estimació de sal amb el paquet opcional
+## Paquet opcional de manteniment
 
 L’**estimació de sal restant** apareix a **Estat actual**, just sota el resum. Un avís natiu del controlador i una estimació de 10 kg es poden donar alhora: el primer és un senyal del controlador (recordatori o alarma, segons l’entitat); la segona és una estimació de l’estoc físic. L’avís no posa l’estimació a zero.
 
-1. Per a **un dipòsit**, instal·la el [paquet de sal](../examples/dashboard/runxin-salt-package.yaml) a HA. Si no fas servir [paquets](https://www.home-assistant.io/docs/configuration/packages/), afegeix `packages: !include_dir_named packages` dins el bloc `homeassistant:` de `configuration.yaml`. Desa el fitxer a `/config/packages/runxin_salt.yaml`, valida la configuració i reinicia HA.
+1. Per a **un descalcificador**, instal·la el [paquet de manteniment](../examples/dashboard/runxin-salt-package.yaml) a HA. Si no fas servir [paquets](https://www.home-assistant.io/docs/configuration/packages/), afegeix `packages: !include_dir_named packages` dins el bloc `homeassistant:` de `configuration.yaml`. Desa el fitxer a `/config/packages/runxin_salt.yaml`, valida la configuració i reinicia HA.
 2. Afegeix el [blueprint de regeneracions observades](../examples/dashboard/blueprints/runxin-observed-regeneration.yaml) a `/config/blueprints/automation/runxin_local/`. Recarrega les automatitzacions, crea’n una amb el blueprint i tria l’entitat **Estat operatiu**, el comptador `counter.runxin_salt_observed_cycles` i l’última fase que hagis **observat** abans que el teu equip torni a servei. El comptador registra aquesta transició; si HA no l’arriba a llegir o està aturat, pot perdre el cicle. Si ja tens un comptador fiable, pots adaptar les referències del paquet i reutilitzar-lo; evita dos comptadors o dues automatitzacions que incrementin el mateix recompte.
-3. Afegeix `salt_package: true` sota `strategy:` al dashboard. Si tens més d’un descalcificador, indica també el `device_id` del dipòsit que estàs associant. El dashboard troba els helpers del paquet amb els IDs de sèrie; si els has reanomenat, usa el bloc `helpers` de l’exemple.
+3. Fes servir [dashboard-with-maintenance.yaml](../examples/dashboard/dashboard-with-maintenance.yaml) o afegeix `maintenance_package: true` sota `strategy:`. Per a la sal sola, fes servir `salt_package: true`. Si tens més d’un descalcificador, indica també el `device_id` del descalcificador que estàs associant. El dashboard troba els helpers del paquet amb els IDs de sèrie; si els has reanomenat, usa el bloc `helpers` de l’exemple.
 4. A **Sal**, indica el consum nominal **per regeneració** del teu equip i els quilos que calcules que hi ha ara. Prem **Corregir estimació de sal**. Pots repetir aquest pas quan miris el dipòsit o afegeixis sal. Això desa els quilos, la dosi i el recompte actuals com a referència; no reinicia el comptador ni modifica el controlador. Els canvis de dosi s’apliquen en desar una nova referència.
+5. Per fer el seguiment de resina, activa l’entitat de diagnòstic **Llindar de regeneracions per manteniment de resina**, si està disponible. A **Resina i manteniment**, indica quants cicles estimes que ja ha fet la resina actual i prem **Desar estimació de resina**. Si no tens una estimació inicial, deixa-ho sense calibrar. Quan canviïs físicament la resina, desa zero. Això només actualitza la referència local de resina; conserva la referència de sal i el comptador compartit.
+
+Totes dues estimacions fan servir els mateixos cicles observats. Si el llindar és positiu, el dashboard mostra els cicles i el percentatge que falten fins al recordatori. Sense un llindar vàlid, només mostra els cicles estimats que ja s’han fet. El càlcul no mesura l’estat de la resina.
+
+Si ja havies provat el paquet de sal, substitueix el fitxer existent i reinicia Home Assistant. Conserva les entitats i l’automatització que ja tens. Canvia l’opció del dashboard a `maintenance_package: true` per afegir la resina.
 
 El botó **He afegit un sac de 25 kg** i la correcció local són accions diferents. El paquet no assumeix que carregar 25 kg faci pujar l’estoc estimat exactament 25 kg. Si ja fas servir el teu propi model de sal, no cal instal·lar el paquet: associa `salt_stock` perquè surti a dalt, i opcionalment `salt_corrected_kg` i `correct_salt` per al teu ajust local.
 
 ## Estimacions opcionals de casa
 
-La mitjana mòbil, l’autonomia, les regeneracions observades i les estimacions de sal i resina requereixen els teus helpers i automatitzacions. El dashboard no els crea ni endevina quins scripts ha d’executar.
+Si ja tens una mitjana mòbil, un historial de regeneracions o les teves estimacions de sal i resina, conserva els helpers. El dashboard els pot mostrar en lloc de l’estimació corresponent. Indica de manera explícita els scripts locals que vulguis utilitzar.
 
 Si ja els tens, copia [dashboard-with-helpers.yaml](../examples/dashboard/dashboard-with-helpers.yaml) i substitueix o elimina els IDs d’exemple dels **helpers**. Les entitats Runxin es detecten igualment soles. Per a més d’un aparell, indica `device_id` o utilitza `helpers_by_device: { ID_DISPOSITIU: { … } }`. El bloc compartit `helpers` només s’aplica quan hi ha un aparell detectat o seleccionat.
 
 | Funció | Requisits |
 |---|---|
-| Mitjana i autonomia | `water_7_days`: sensor d’estadístiques de set dies amb volum consumit i atribut `age_coverage_ratio`. Mateixa unitat que la capacitat restant. La targeta Mushroom espera almenys un dia comparable i calcula la capacitat restant dividida pel consum diari mitjà. |
+| Mitjana i autonomia | `water_7_days`: substitueix el càlcul automàtic de Recorder. Ha de ser un sensor d’estadístiques de set dies amb volum consumit, en la mateixa unitat que la capacitat restant, i amb l’atribut `age_coverage_ratio`. |
 | Regeneracions conegudes | `known_regenerations`: suma de regeneracions observades i qualsevol ajust històric. Opcionalment `tracked_regenerations`, `previous_regenerations` i `last_regeneration`. Compta cicles observats, no pulsacions. Pot perdre cicles si HA està aturat. L’accés per registrar un cicle anterior només modifica el helper. |
 | Estimació de sal | `salt_initialized` i `salt_stock`. Opcionalment `salt_used`, `salt_per_cycle` i `salt_cycles`. Ajusta-ho a l’estoc físic i al consum del teu controlador; no hi ha una dosi universal. |
 | Calibratge | Indicador d’estimació inicialitzada, `salt_calibration_kg`, `salt_calibration_cycles` i `calibrate_salt`. L’script ha d’actualitzar **només els helpers locals**. |

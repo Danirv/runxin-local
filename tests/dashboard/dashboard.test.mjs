@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const source = readFileSync(new URL("../../examples/dashboard/runxin-dashboard.js", import.meta.url));
-const { generateDashboard } = await import("data:text/javascript;base64," + source.toString("base64"));
+const { generateDashboard, hourlyWaterUse, recorderWaterUse, waterEstimate, resinEstimate } =
+  await import("data:text/javascript;base64," + source.toString("base64"));
 
 function entity(device_id, entity_id, translation_key, opts = {}) {
   return {
@@ -75,9 +76,93 @@ test("uses native graphs without HACS resources and falls back to English", asyn
   assert.equal(d.title, "Water softener");
   assert.equal(d.views.length, 1);
   const cards = cardsIn(d.views[0]);
-  assert.ok(cards.every((c) => !c.type.startsWith("custom:")));
+  assert.deepEqual(cards.filter((c) => c.type.startsWith("custom:")).map((c) => c.type),
+    ["custom:runxin-local-estimate-card"]);
   assert.deepEqual(cards.find((c) => c.type === "statistics-graph").stat_types, ["change"]);
   assert.deepEqual(cards.filter((c) => c.type === "history-graph").map((c) => c.hours_to_show), [12, 168]);
+});
+
+const hour = 3600000;
+const end = Date.UTC(2026, 10, 29, 12);
+function sums(length, step = 10, windowEnd = end) {
+  return Array.from({ length }, (_, i) => ({
+    start: windowEnd - (length - i) * hour, end: windowEnd - (length - i - 1) * hour,
+    sum: 4000 + i * step,
+  }));
+}
+const volume = (state, unit = "L") => ({ state, attributes: { unit_of_measurement: unit } });
+
+test("water autonomy ignores partial hours, gaps, and the total from before the window", () => {
+  const rows = [...sums(170), { start: end, end: end + hour, sum: 10000 }];
+  assert.deepEqual(hourlyWaterUse(rows, end), { total: 1680, hours: 168 });
+  assert.equal(hourlyWaterUse(rows.filter((row) => row.start !== end - 12 * hour), end), null);
+  const late = hourlyWaterUse(sums(25, 10, end - hour), end);
+  assert.deepEqual(late, { total: 240, hours: 24 });
+  assert.equal(hourlyWaterUse(sums(25, 10, end - 2 * hour), end), null);
+  assert.equal(hourlyWaterUse(sums(25, -10), end), null);
+  assert.deepEqual(waterEstimate(late, "L", volume("600")), { unit: "L", average: 240, hours: 24, days: 2.5 });
+  assert.equal(waterEstimate(late, "L", volume("0")).days, 0);
+  assert.equal(waterEstimate(late, "L", volume("0.6", "m³")).days, null);
+  assert.equal(waterEstimate(late, "L", volume("unavailable")).days, null);
+  assert.equal(waterEstimate(hourlyWaterUse(sums(25, 0), end), "L", volume("600")).days, null);
+});
+
+test("automatic autonomy uses Recorder volumes converted to the capacity unit", async () => {
+  const entity = daily.entity_id;
+  const messages = [];
+  const recorder = { async callWS(message) {
+    messages.push(message);
+    return message.type === "recorder/get_statistics_metadata"
+      ? [{ statistic_id: entity, unit_class: "volume", has_sum: true, statistics_unit_of_measurement: "m³" }]
+      : { [entity]: sums(25) };
+  } };
+  assert.deepEqual(await recorderWaterUse(recorder, entity, "L", end), { total: 240, hours: 24 });
+  assert.deepEqual(messages, [
+    { type: "recorder/get_statistics_metadata", statistic_ids: [entity] },
+    { type: "recorder/statistics_during_period", statistic_ids: [entity], period: "hour", types: ["sum"],
+      units: { volume: "L" }, start_time: new Date(end - 169 * hour).toISOString(), end_time: new Date(end).toISOString() },
+  ]);
+  assert.equal(await recorderWaterUse({ callWS: async () => [] }, entity, "L", end), null);
+});
+
+test("resin is relative to a valid reminder threshold and stays at zero after the threshold", () => {
+  const state = (value) => ({ state: value });
+  assert.deepEqual(resinEstimate(state("250"), state("1000")), { used: 250, remaining: 750, percentage: 75 });
+  assert.deepEqual(resinEstimate(state("1200"), state("1000")), { used: 1200, remaining: 0, percentage: 0 });
+  assert.deepEqual(resinEstimate(state("250"), state("0")), { used: 250 });
+  assert.deepEqual(resinEstimate(state("250"), state("unavailable")), { used: 250 });
+  assert.equal(resinEstimate(state("unavailable"), state("1000")), null);
+});
+
+test("maintenance follows one device and preserves configured household estimates", async () => {
+  const threshold = entity("a", "sensor.native_resin_threshold", "resin_regeneration_alarm_number");
+  const registry = [...entries, threshold];
+  const states = Object.fromEntries([
+    "sensor.runxin_estimated_salt_remaining", "input_number.runxin_salt_corrected_kg",
+    "script.runxin_correct_salt_estimate", "counter.runxin_salt_observed_cycles",
+    "sensor.runxin_estimated_resin_cycles", "input_number.runxin_resin_cycles_correction",
+    "script.runxin_correct_resin_estimate", "sensor.existing_resin", "sensor.existing_water", "sensor.existing_salt",
+  ].map((id) => [id, {}]));
+  const scoped = (config) => generateDashboard({ device_id: "a", maintenance_package: true, ...config },
+    hass("ca", registry, states), { mushroom: false, apex: false });
+  const multiple = await generateDashboard({ maintenance_package: true }, hass("ca", registry, states), features);
+  assert.ok(!JSON.stringify(multiple).includes("runxin_estimated_resin_cycles"));
+  const single = await generateDashboard({ maintenance_package: true },
+    hass("ca", registry.filter((entry) => entry.device_id === "a"), states), features);
+  assert.ok(cardsIn(single.views[0]).some((card) => card.mode === "resin"));
+  const base = (await scoped({})).views[0];
+  const [water, resin] = cardsIn(base).filter((c) => c.type === "custom:runxin-local-estimate-card");
+  assert.equal(water.consumption, daily.entity_id);
+  assert.equal(resin.threshold, threshold.entity_id);
+  assert.ok(actionCards(base).some((c) => c.tap_action.perform_action === "script.turn_on" &&
+    c.tap_action.target.entity_id === "script.runxin_correct_resin_estimate"));
+  const existing = (await scoped({ helpers: {
+    resin_life: "sensor.existing_resin", water_7_days: "sensor.existing_water", salt_stock: "sensor.existing_salt",
+  } })).views[0];
+  assert.ok(cardsIn(existing).some((c) => c.mode === "water" && c.helper === "sensor.existing_water"));
+  assert.ok(cardsIn(existing).some((c) => c.entity === "sensor.existing_resin"));
+  assert.ok(!JSON.stringify(existing).includes("script.runxin_correct_resin_estimate"));
+  assert.ok(!JSON.stringify(existing).includes("script.runxin_correct_salt_estimate"));
 });
 
 test("a single softener works with empty configuration and no household helpers", async () => {

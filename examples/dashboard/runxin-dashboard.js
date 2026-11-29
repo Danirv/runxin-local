@@ -3,6 +3,9 @@
 const DOMAIN = "ypsilon_local";
 const TYPE = "runxin-local";
 const ICON = "mdi:water-circle";
+const ESTIMATE_CARD = "runxin-local-estimate-card";
+const HOUR = 3600000;
+const HISTORY_HOURS = 7 * 24;
 const LOCALES = {
   en: {
     title: "Water softener", now: "Current status", water: "Capacity and consumption",
@@ -22,7 +25,8 @@ const LOCALES = {
     trackedBag: "Report 25 kg and update the local salt estimate",
     trackedConfirm: "Only continue if you physically added salt. The configured script will report 25 kg and update the local salt records.",
     confirm: "Continue", cancel: "Cancel", waterAverage: "Rolling daily average",
-    autonomy: "Estimated autonomy", days: "days", insufficient: "Not enough comparable history",
+    autonomy: "Estimated autonomy", day: "day", days: "days", insufficient: "Not enough comparable history",
+    hoursObserved: "Hours with comparable history", noConsumption: "No water use recorded in this period",
     known: "Known regenerations", tracked: "Tracked", prior: "Before tracking", last: "Last",
     initialRegen: "Record an earlier regeneration", initialRegenDesc: "Set the historical offset to one",
     initialRegenConfirm: "Record one previously observed cycle in Home Assistant? No command is sent to the softener.",
@@ -32,6 +36,11 @@ const LOCALES = {
     applyCalibration: "Apply salt calibration", calibrationConfirm: "Initialize the local estimate with the entered values?",
     correctSalt: "Correct salt estimate", correctionConfirm: "Use the entered kilograms as the new local estimate? This does not reset the cycle count or send a command to the softener.",
     resinLife: "Estimated progress to the resin reminder", resinRemaining: "Regenerations to resin reminder",
+    resinCycles: "Estimated cycles since resin was replaced", resinLeft: "Estimated percentage left to the reminder",
+    resinBaseline: "Estimated cycles on the current resin", correctResin: "Save resin estimate",
+    resinNeedsCalibration: "Set an estimate of the cycles already run on this resin.",
+    resinConfirm: "Save this local estimate? Enter zero only for newly replaced resin. No settings or counters are changed on the softener.",
+    resinNoThreshold: "No usable resin reminder threshold reported.",
     resinTarget: "Controller resin reminder threshold", configured: "Controller settings",
     needed: "Install Mushroom for the summaries and ApexCharts Card for the enhanced graphs. Native cards are used when those resources are not loaded.",
     stations: ["In service", "Backwash", "Brine draw / slow rinse", "Brine refill", "Fast rinse", "Valve closed", "Salt dissolving", "Pause 1", "Pause 2"],
@@ -54,7 +63,8 @@ const LOCALES = {
     trackedBag: "Comunicar 25 kg i actualitzar l’estimació local de sal",
     trackedConfirm: "Continua si has afegit sal físicament. L’script configurat comunicarà 25 kg i actualitzarà el registre local de sal.",
     confirm: "Continuar", cancel: "Cancel·lar", waterAverage: "Mitjana mòbil diària",
-    autonomy: "Autonomia estimada", days: "dies", insufficient: "Encara no hi ha prou historial comparable",
+    autonomy: "Autonomia estimada", day: "dia", days: "dies", insufficient: "Encara no hi ha prou historial comparable",
+    hoursObserved: "Hores amb historial comparable", noConsumption: "No consta consum d’aigua en aquest període",
     known: "Regeneracions conegudes", tracked: "Detectades", prior: "Anteriors al comptador", last: "Última",
     initialRegen: "Registrar una regeneració anterior", initialRegenDesc: "Fixar el recompte històric a una",
     initialRegenConfirm: "Registrar un cicle observat anteriorment a Home Assistant? No s’enviarà cap ordre al descalcificador.",
@@ -64,6 +74,11 @@ const LOCALES = {
     applyCalibration: "Aplicar calibratge de sal", calibrationConfirm: "Inicialitzar l’estimació local amb els valors introduïts?",
     correctSalt: "Corregir estimació de sal", correctionConfirm: "Fer servir els quilos introduïts com a nova estimació local? Es conserva el comptador de cicles i no s’envia cap ordre al descalcificador.",
     resinLife: "Progrés estimat fins al recordatori de resina", resinRemaining: "Regeneracions fins al recordatori de resina",
+    resinCycles: "Cicles estimats des del canvi de resina", resinLeft: "Percentatge estimat que falta fins al recordatori",
+    resinBaseline: "Cicles estimats acumulats amb la resina actual", correctResin: "Desar estimació de resina",
+    resinNeedsCalibration: "Introdueix una estimació dels cicles que ja s’han fet amb aquesta resina.",
+    resinConfirm: "Vols desar aquesta estimació local? Introdueix zero només si acabes de canviar la resina. No es modifica cap ajust ni comptador del descalcificador.",
+    resinNoThreshold: "El controlador no informa d’un llindar de resina vàlid.",
     resinTarget: "Llindar de recordatori de resina del controlador", configured: "Ajustos del controlador",
     needed: "Instal·la Mushroom per als resums i ApexCharts Card per als gràfics avançats. Si aquests recursos no estan carregats, es fan servir targetes natives.",
     stations: ["En servei", "Contrarentat", "Aspiració de salmorra / rentat lent", "Ompliment de salmorra", "Rentat ràpid", "Vàlvula tancada", "Dissolució de sal", "Pausa 1", "Pausa 2"],
@@ -86,7 +101,8 @@ const LOCALES = {
     trackedBag: "Comunicar 25 kg y actualizar la estimación local de sal",
     trackedConfirm: "Continúa si has añadido sal físicamente. El script configurado comunicará 25 kg y actualizará el registro local de sal.",
     confirm: "Continuar", cancel: "Cancelar", waterAverage: "Media móvil diaria",
-    autonomy: "Autonomía estimada", days: "días", insufficient: "Aún no hay suficiente historial comparable",
+    autonomy: "Autonomía estimada", day: "día", days: "días", insufficient: "Aún no hay suficiente historial comparable",
+    hoursObserved: "Horas con historial comparable", noConsumption: "No consta consumo de agua en este período",
     known: "Regeneraciones conocidas", tracked: "Detectadas", prior: "Anteriores al contador", last: "Última",
     initialRegen: "Registrar una regeneración anterior", initialRegenDesc: "Fijar el recuento histórico en una",
     initialRegenConfirm: "¿Registrar un ciclo observado anteriormente en Home Assistant? No se enviará ninguna orden al descalcificador.",
@@ -96,6 +112,11 @@ const LOCALES = {
     applyCalibration: "Aplicar calibración de sal", calibrationConfirm: "¿Inicializar la estimación local con los valores introducidos?",
     correctSalt: "Corregir estimación de sal", correctionConfirm: "¿Usar los kilos introducidos como nueva estimación local? Se conserva el contador de ciclos y no se envía ninguna orden al descalcificador.",
     resinLife: "Progreso estimado hasta el recordatorio de resina", resinRemaining: "Regeneraciones hasta el recordatorio de resina",
+    resinCycles: "Ciclos estimados desde el cambio de resina", resinLeft: "Porcentaje estimado que falta hasta el recordatorio",
+    resinBaseline: "Ciclos estimados acumulados con la resina actual", correctResin: "Guardar estimación de resina",
+    resinNeedsCalibration: "Introduce una estimación de los ciclos ya realizados con esta resina.",
+    resinConfirm: "¿Guardar esta estimación local? Introduce cero solo si acabas de cambiar la resina. No se modifica ningún ajuste ni contador del descalcificador.",
+    resinNoThreshold: "El controlador no informa de un umbral de resina válido.",
     resinTarget: "Umbral de recordatorio de resina del controlador", configured: "Ajustes del controlador",
     needed: "Instala Mushroom para los resúmenes y ApexCharts Card para los gráficos avanzados. Si esos recursos no están cargados, se usan tarjetas nativas.",
     stations: ["En servicio", "Contralavado", "Aspiración de salmuera / lavado lento", "Llenado de salmuera", "Lavado rápido", "Válvula cerrada", "Disolución de sal", "Pausa 1", "Pausa 2"],
@@ -133,12 +154,20 @@ const HELPERS = {
   salt_calibration_cycles: "input_number", register_salt_bag: "script", calibrate_salt: "script",
   salt_corrected_kg: "input_number", correct_salt: "script", salt_dose_setting: "input_number",
   resin_life: "sensor", resin_remaining: "sensor",
+  resin_cycles_used: "sensor", resin_cycles_correction: "input_number", correct_resin: "script",
 };
 const SALT_PACKAGE_ENTITIES = {
   salt_stock: "sensor.runxin_estimated_salt_remaining",
   salt_corrected_kg: "input_number.runxin_salt_corrected_kg",
   salt_dose_setting: "input_number.runxin_salt_nominal_dose",
   correct_salt: "script.runxin_correct_salt_estimate",
+};
+const MAINTENANCE_PACKAGE_ENTITIES = {
+  ...SALT_PACKAGE_ENTITIES,
+  tracked_regenerations: "counter.runxin_salt_observed_cycles",
+  resin_cycles_used: "sensor.runxin_estimated_resin_cycles",
+  resin_cycles_correction: "input_number.runxin_resin_cycles_correction",
+  correct_resin: "script.runxin_correct_resin_estimate",
 };
 const MORE = { action: "more-info" };
 const FULL = { columns: 12, rows: "auto" };
@@ -181,8 +210,16 @@ export function discoverDevices(entries) {
 
 function helperEntities(config, id, states, allowShared) {
   const overrides = allowShared ? config.helpers : undefined;
-  const defaults = allowShared && config.salt_package === true ? SALT_PACKAGE_ENTITIES : undefined;
-  const settings = { ...defaults, ...overrides, ...config.helpers_by_device?.[id] };
+  const defaults = !allowShared ? undefined : config.maintenance_package === true
+    ? MAINTENANCE_PACKAGE_ENTITIES : config.salt_package === true ? SALT_PACKAGE_ENTITIES : undefined;
+  const custom = { ...overrides, ...config.helpers_by_device?.[id] };
+  const settings = { ...defaults, ...custom };
+  // A household estimate must not show the package's unrelated correction controls.
+  if (Object.hasOwn(custom, "salt_stock") && custom.salt_stock !== defaults?.salt_stock) {
+    for (const key of ["salt_corrected_kg", "salt_dose_setting", "correct_salt"]) {
+      if (!Object.hasOwn(custom, key)) delete settings[key];
+    }
+  }
   return Object.fromEntries(Object.entries(HELPERS).flatMap(([key, domain]) => {
     const entity = settings[key];
     return typeof entity === "string" && ENTITY_ID.test(entity) && entity.startsWith(domain + ".") && states[entity]
@@ -262,19 +299,84 @@ function diagnostics(e, t, mushroom) {
   )];
 }
 
-function autonomy(e, h, t) {
-  if (!e.residual_water || !h.water_7_days) return null;
-  const r = e.residual_water, w = h.water_7_days;
-  const prelude = `{% set rem = ${state(r)} %}{% set total = ${state(w)} %}
-    {% set days = (${attr(w, "age_coverage_ratio")} | float(0)) * 7 %}
-    {% set unit = ${attr(w, "unit_of_measurement")} %}
-    {% set avg = total | float / days if 1 <= days <= 7 and is_number(total) and total | float > 0 else none %}
-    {% set valid = avg is not none and is_number(rem) and rem | float >= 0 and unit and unit == ${attr(r, "unit_of_measurement")} %}`;
-  return summary(
-    `${t.waterAverage} · ${prelude}{{ (avg | round(2) ~ ' ' ~ unit ~ '/' ~ ${jstr(t.days)}) if avg is not none and unit else '—' }}`,
-    `${prelude}{{ ${jstr(t.autonomy)} ~ ': ~' ~ ((rem | float / avg) | round(1)) ~ ' ' ~ ${jstr(t.days)} if valid else ${jstr(t.insufficient)} }}`,
-    "mdi:chart-timeline-variant", [w, r],
-  );
+const estimateCard = (mode, config) => ({ type: "custom:" + ESTIMATE_CARD, mode, ...config, grid_options: FULL });
+
+// Recorder sums already account for resets of total_increasing sensors.
+// Use differences between adjacent complete hours to avoid counting consumption across gaps.
+export function hourlyWaterUse(rows, end) {
+  const sums = new Map(rows.filter(({ start, end: stop, sum }) =>
+    start % HOUR === 0 && stop === start + HOUR && stop <= end &&
+    start >= end - (HISTORY_HOURS + 1) * HOUR && Number.isFinite(sum))
+    .map(({ start, sum }) => [start, sum]));
+  const latest = sums.has(end - HOUR) ? end - HOUR : end - 2 * HOUR;
+  const latestSum = sums.get(latest);
+  let hours = 0;
+  let firstSum = latestSum;
+  for (let time = latest - HOUR; hours < HISTORY_HOURS; time -= HOUR) {
+    const sum = sums.get(time);
+    if (sum === undefined || firstSum === undefined || sum > firstSum) break;
+    firstSum = sum;
+    hours++;
+  }
+  return hours >= 24 ? { total: latestSum - firstSum, hours } : null;
+}
+
+const reading = (stateObj) => {
+  const raw = stateObj?.state;
+  const number = typeof raw === "string" && raw.trim() ? Number(raw) : NaN;
+  return Number.isFinite(number) && number >= 0 ? number : null;
+};
+const unitOf = (stateObj) => stateObj?.attributes?.unit_of_measurement;
+
+export function waterEstimate(history, unit, capacity) {
+  if (!history || !unit) return null;
+  const { total, hours } = history;
+  if (!Number.isFinite(total) || total < 0 || !(hours >= 24 && hours <= HISTORY_HOURS)) return null;
+  const average = total * 24 / hours;
+  if (!Number.isFinite(average)) return null;
+  const remaining = unit === unitOf(capacity) ? reading(capacity) : null;
+  const days = average > 0 && remaining !== null ? remaining / average : null;
+  return { average, unit, hours, days: Number.isFinite(days) ? days : null };
+}
+
+export function resinEstimate(cycles, threshold) {
+  const used = reading(cycles);
+  if (!Number.isInteger(used)) return null;
+  const target = reading(threshold);
+  if (!Number.isInteger(target) || target <= 0) return { used };
+  const remaining = Math.max(0, target - used);
+  return { used, remaining, percentage: 100 * remaining / target };
+}
+
+export async function recorderWaterUse(hass, entity, unit, end) {
+  const [metadata] = await hass.callWS({ type: "recorder/get_statistics_metadata", statistic_ids: [entity] });
+  if (metadata?.unit_class !== "volume" || !metadata.has_sum || !metadata.statistics_unit_of_measurement) return null;
+  const rows = await hass.callWS({
+    type: "recorder/statistics_during_period", statistic_ids: [entity], types: ["sum"], period: "hour",
+    start_time: new Date(end - (HISTORY_HOURS + 1) * HOUR).toISOString(), end_time: new Date(end).toISOString(),
+    units: { volume: unit },
+  });
+  return hourlyWaterUse(rows[entity] ?? [], end);
+}
+
+function autonomy(e, h) {
+  if (!e.residual_water || !(h.water_7_days || e.daily_water)) return null;
+  return estimateCard("water", { capacity: e.residual_water, ...(h.water_7_days
+    ? { helper: h.water_7_days } : { consumption: e.daily_water }) });
+}
+
+function packageResin(e, h, t) {
+  if (h.resin_life || h.resin_remaining) return [];
+  return [
+    h.resin_cycles_used ? estimateCard("resin", {
+      cycles: h.resin_cycles_used, threshold: e.resin_regeneration_alarm_number,
+    }) : null,
+    h.resin_cycles_used && h.resin_cycles_correction && h.correct_resin
+      ? inputTile(h.resin_cycles_correction, t.resinBaseline) : null,
+    h.resin_cycles_used && h.resin_cycles_correction
+      ? action(h.correct_resin, t.correctResin, t.resinBaseline, "mdi:tune-variant", "blue",
+        "script.turn_on", null, t.resinConfirm, t) : null,
+  ];
 }
 
 function currentStatus(e, t, mushroom) {
@@ -393,7 +495,7 @@ function buildView(id, e, h, hass, t, config, features) {
         chart(e.flow_rate, t.flowChart, "flow", apex),
         chart(e.residual_water, t.capacityChart, "capacity", apex),
         tile(e.weekly_average),
-        ...(mushroom ? [autonomy(e, h, t)] : [tile(h.water_7_days)]),
+        autonomy(e, h),
       ]),
       section(t.regen, [
         ...historicalRegenerations(h, t, mushroom),
@@ -413,6 +515,7 @@ function buildView(id, e, h, hass, t, config, features) {
       section(t.maintenance, [
         tile(e.resin_volume), tile(e.resin_regeneration_alarm_number, t.resinTarget), tile(e.filter_work_days),
         tile(h.resin_life, t.resinLife), tile(h.resin_remaining, t.resinRemaining),
+        ...packageResin(e, h, t),
         alertCard("resin_replacement"), alertCard("filter_reminder"),
       ]),
       section(t.system, [
@@ -439,6 +542,98 @@ export async function generateDashboard(config, hass, features) {
     views: selected.map(([id, entities]) => buildView(id, entities,
       helperEntities(config, id, hass.states, selected.length === 1), hass, t, config, features)),
   };
+}
+
+if (globalThis.customElements && !customElements.get(ESTIMATE_CARD)) {
+  class RunxinEstimateCard extends HTMLElement {
+    setConfig(config) {
+      this.config = config;
+      this.request = null;
+      this.update();
+    }
+
+    set hass(hass) {
+      this.homeAssistant = hass;
+      this.update();
+    }
+
+    connectedCallback() { this.update(); }
+    getCardSize() { return 2; }
+
+    update() {
+      const hass = this.homeAssistant, config = this.config;
+      if (!this.isConnected || !hass || !config) return;
+      const t = texts(hass.language);
+      const fmt = new Intl.NumberFormat(hass.locale?.language || hass.language || "en", { maximumFractionDigits: 2 });
+      if (config.mode === "resin") {
+        const resin = resinEstimate(hass.states[config.cycles], hass.states[config.threshold]);
+        this.show(t.resinCycles, resin ? [
+          fmt.format(resin.used),
+          ...(resin.remaining === undefined ? [t.resinNoThreshold] : [
+            t.resinRemaining + ": " + fmt.format(resin.remaining),
+            t.resinLeft + ": " + fmt.format(resin.percentage) + "%",
+          ]),
+        ] : [t.resinNeedsCalibration]);
+        return;
+      }
+      const capacity = hass.states[config.capacity];
+      let unit, history;
+      if (config.helper) {
+        const helper = hass.states[config.helper];
+        const fraction = helper?.attributes?.age_coverage_ratio;
+        unit = unitOf(helper);
+        history = { total: reading(helper), hours: Number(fraction) * HISTORY_HOURS };
+      } else {
+        // Give Recorder a few minutes to publish the just-completed hour.
+        const now = Date.now(), end = Math.floor((now - 5 * 60000) / HOUR) * HOUR;
+        const consumption = hass.states[config.consumption];
+        unit = unitOf(capacity);
+        if (unit && consumption?.attributes?.state_class === "total_increasing") {
+          let request = this.request;
+          if (request?.unit !== unit || request.end !== end || (request.retryAt && request.retryAt <= now)) {
+            const previous = request?.unit === unit && request.end === end - HOUR ? request.history : null;
+            request = this.request = { unit, end, history: previous };
+            recorderWaterUse(hass, config.consumption, unit, end).then((result) => {
+              request.history = result;
+            }).catch(() => {
+              request.history = null;
+              request.retryAt = Date.now() + 5 * 60000;
+            }).finally(() => {
+              if (this.request === request) this.update();
+            });
+          }
+          history = request.history;
+        }
+      }
+      const estimate = waterEstimate(history, unit, capacity);
+      this.show(t.waterAverage, estimate ? [
+        fmt.format(estimate.average) + " " + estimate.unit + "/" + t.day,
+        t.hoursObserved + ": " + fmt.format(estimate.hours),
+        ...(estimate.days !== null ? [t.autonomy + ": ~" + fmt.format(estimate.days) + " " + t.days] :
+          [estimate.average === 0 ? t.noConsumption : t.autonomy + ": " + t.noData]),
+      ] : [t.insufficient]);
+    }
+
+    show(title, lines) {
+      const content = JSON.stringify([title, ...lines]);
+      if (this.content === content) return;
+      this.content = content;
+      const card = document.createElement("ha-card");
+      const body = document.createElement("div");
+      body.style.padding = "16px";
+      const heading = document.createElement("strong");
+      heading.textContent = title;
+      body.append(heading);
+      for (const line of lines) {
+        const row = document.createElement("div");
+        row.textContent = line;
+        body.append(row);
+      }
+      card.append(body);
+      this.replaceChildren(card);
+    }
+  }
+  customElements.define(ESTIMATE_CARD, RunxinEstimateCard);
 }
 
 if (globalThis.customElements && !customElements.get("ll-strategy-dashboard-runxin-local")) {

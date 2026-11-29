@@ -8,12 +8,12 @@ With **one softener**, start with the base dashboard. It detects the device and 
 
 - **Enhanced charts and summaries:** ApexCharts and Mushroom. Native graphs also work without these add-ons.
 - **Phone alerts:** set up the [notification blueprint](#salt-warning-notifications). It works without the helpers or the dashboard.
-- **Estimated salt in kilograms:** reuse [your existing helpers](#optional-household-estimates) or install the [optional package](#optional-salt-estimate-package).
+- **Estimated salt and resin:** reuse [your existing helpers](#optional-household-estimates) or install the [optional maintenance package](#optional-maintenance-package).
 
 ## Install
 
 1. Configure [Runxin Local](installation.md) in Home Assistant 2026.10.0 or later and check that it has readings. Enable device diagnostic entities if you want to include their phase timers, clock drift or maintenance data. The dashboard only includes registered, enabled entities.
-2. For the complete layout, install [Mushroom](https://github.com/piitaya/lovelace-mushroom) and [ApexCharts Card](https://github.com/RomRider/apexcharts-card) from HACS as dashboard resources. Use versions compatible with your Home Assistant frontend. Without them, the dashboard uses native tiles, a statistics graph and history graphs. It does not require any other custom card.
+2. For the complete layout, install [Mushroom](https://github.com/piitaya/lovelace-mushroom) and [ApexCharts Card](https://github.com/RomRider/apexcharts-card) from HACS as dashboard resources. Use versions compatible with your Home Assistant frontend. Without them, the dashboard uses native tiles, a statistics graph and history graphs. The estimate cards are included in the dashboard module and need no other resource.
 3. Copy [runxin-dashboard.js](../examples/dashboard/runxin-dashboard.js) to `/config/www/runxin-dashboard.js`. Register `/local/runxin-dashboard.js` as a **JavaScript module** under **Settings → Dashboards → Resources**. Enable Advanced mode in your profile if you do not see Resources. Reload the browser after adding or updating the resource.
 4. Under **Settings → Dashboards → Add dashboard**, choose **Runxin Local** in **Community dashboards** if it is listed. Otherwise create a **separate** dashboard, open its raw configuration editor and paste [dashboard.yaml](../examples/dashboard/dashboard.yaml):
 
@@ -31,13 +31,14 @@ On the first run, check that the view shows your device and its charts; there ma
 ## Data and controls
 
 - **Daily consumption** shows daily changes from Recorder statistics for the integration's daily counter. **Flow** shows 12 hours of history; **remaining capacity** shows seven days. Keep these entities in [Recorder](https://www.home-assistant.io/integrations/recorder/) and allow data to accumulate. Native fallback charts do not use the same aggregation or styling as ApexCharts.
+- **Estimated autonomy** is enabled when the device has daily consumption and remaining capacity readings. It divides the current capacity by the daily average from Recorder, using up to seven days and at least 24 consecutive hours of usable statistics. It does not need a helper. If Recorder has no suitable data, consumption is zero, or the current capacity is unavailable, the panel leaves the number of days blank. The result is an estimate based on recent use; it does not predict the controller’s next regeneration date.
 - **Regeneration and clock** use the existing integration controls. The regeneration shortcut asks for confirmation, and Runxin Local checks the controller's state before sending the command. A missing reading is not shown as zero. Controls absent for the selected model are omitted.
 - **I added a 25 kg bag** is available where Runxin Local exposes the salt setting. Use it after physically adding a bag. It sets the controller's added-salt value to **25 kg**. It does not increment the previous value or measure the tank. The controller's salt alarms are shown separately.
 - **Resin** shows the configured volume and reminder threshold when present. Neither value is a physical measurement or a count of completed cycles.
 
 ## Salt warning notifications
 
-Copy the [salt notification blueprint](../examples/dashboard/blueprints/runxin-salt-alert.yaml) into the same blueprint directory and create an automation. Select one native alarm or reminder from your device. To follow both signals, create a separate automation and use distinct messages. The automation follows a new activation of the controller signal that stays on for one minute. An alarm that was already on when the automation was created does not cause a push until its next activation; use **Run actions** if needed. Restarting HA or reloading automations cancels a pending one-minute timer. The estimate is not part of the trigger.
+Copy the [salt notification blueprint](../examples/dashboard/blueprints/runxin-salt-alert.yaml) into `/config/blueprints/automation/runxin_local/`, reload automations and create an automation. Select one native alarm or reminder from your device. To follow both signals, create a separate automation and use distinct messages. The automation follows a new activation of the controller signal that stays on for one minute. An alarm that was already on when the automation was created does not cause a push until its next activation; use **Run actions** if needed. Restarting HA or reloading automations cancels a pending one-minute timer. The estimate is not part of the trigger.
 
 The default action creates a Home Assistant notification. Add a **Companion App** action under **Additional notification actions** for a mobile push. Turn off **Keep a notification in Home Assistant** if you only want the push. Select your own phone and set the title and message in the language you prefer. The action can reuse these data fields:
 
@@ -48,26 +49,31 @@ message: "{{ runxin_alert_message }}"
 
 Use **Run actions** to test delivery without simulating a warning or sending a command to the softener.
 
-## Optional salt estimate package
+## Optional maintenance package
 
 **Estimated salt remaining** appears under **Current status**. An estimated 10 kg and an active controller warning can coexist. The estimate follows the local stock model; the warning is a separate signal from the controller. A warning does not set the estimate to zero.
 
-1. For **one tank**, install the [salt package](../examples/dashboard/runxin-salt-package.yaml) as `/config/packages/runxin_salt.yaml`. If you have not enabled [packages](https://www.home-assistant.io/docs/configuration/packages/), add `packages: !include_dir_named packages` under `homeassistant:` in `configuration.yaml`. Validate the configuration and restart HA.
+1. For **one softener**, install the [maintenance package](../examples/dashboard/runxin-salt-package.yaml) as `/config/packages/runxin_salt.yaml`. If you have not enabled [packages](https://www.home-assistant.io/docs/configuration/packages/), add `packages: !include_dir_named packages` under `homeassistant:` in `configuration.yaml`. Validate the configuration and restart HA.
 2. Copy the [observed cycle blueprint](../examples/dashboard/blueprints/runxin-observed-regeneration.yaml) to `/config/blueprints/automation/runxin_local/`, reload automations and create one from the blueprint. Select the softener's **Operating status**, `counter.runxin_salt_observed_cycles`, and the last phase you have **observed** before your unit returns to service. Polling or downtime can miss a transition. An existing reliable counter can be reused by adapting the package references; do not increment the same counter from two observers.
-3. Add `salt_package: true` under the dashboard's `strategy:`. If you have multiple softeners, also set `device_id` for the tank using this package. The dashboard uses the package's default entity IDs; use the `helpers` configuration if you have renamed them.
+3. Use [dashboard-with-maintenance.yaml](../examples/dashboard/dashboard-with-maintenance.yaml) or add `maintenance_package: true` under `strategy:`. For salt only, use `salt_package: true`. If you have multiple softeners, also set `device_id` for the softener using this package. The dashboard uses the package's default entity IDs; use the `helpers` configuration if you have renamed them.
 4. In **Salt**, enter the nominal salt used per regeneration and your current estimate of the kilograms in the tank. Click **Correct salt estimate** to save those values and the current count as the new reference. Repeat after checking the tank or adding salt. The correction does not reset the counter or write to the controller. A dose change takes effect when you save a new reference.
+5. To track resin, enable the device’s **Resin maintenance regeneration threshold** diagnostic if it is available. In **Resin and maintenance**, enter how many cycles you estimate the current resin has already run and select **Save resin estimate**. Leave it uncalibrated if you do not have a starting estimate. After physically replacing the resin, save a new estimate of zero. This only changes the local resin baseline and leaves the salt baseline and the shared counter intact.
+
+Both estimates follow the same observed cycles. When the threshold is a positive value, the dashboard shows the cycles and percentage left to the configured reminder. Without a usable threshold it shows the estimated cycles used. This does not measure the resin’s condition.
+
+If you installed the salt preview already, replace the existing package file in place and restart Home Assistant, keeping the same entities and automation. Then change the dashboard option to `maintenance_package: true` to add resin.
 
 The **I added a 25 kg bag** action reports the amount to the controller separately. The package does not assume this adds exactly 25 kg to the local estimate. If you have your own salt model, use its `salt_stock` helper instead and optionally provide `salt_corrected_kg` and `correct_salt` for your local correction.
 
 ## Optional household estimates
 
-The original dashboard also used household helpers for a rolling average and autonomy, observed regeneration history, estimates of salt and resin, and salt calibration. Those helpers do not come from the controller. The dashboard does not create them, sample the device itself or guess which scripts to call.
+If you already have a rolling average, a regeneration history, or your own salt and resin estimates, keep those helpers. The dashboard can display them instead of the corresponding built-in estimate. Assign local scripts explicitly.
 
 If you already track those values, copy [dashboard-with-helpers.yaml](../examples/dashboard/dashboard-with-helpers.yaml) and replace or remove the example **helper** IDs. All Runxin Local entities are still detected automatically. Set `device_id` or use `helpers_by_device: { DEVICE_ID: { … } }` when using several devices. Shared `helpers` apply only when one device is selected or detected.
 
 | Feature | Required local entities and behaviour |
 |---|---|
-| Rolling average and autonomy | `water_7_days`: Recorder-based statistics sensor over seven days, providing consumed volume and `age_coverage_ratio`. It must use the same volume unit as remaining capacity. The Mushroom summary waits for at least one day of comparable history and divides remaining capacity by the daily average. |
+| Rolling average and autonomy | `water_7_days`: Optional override for Recorder. Use a seven-day statistics sensor that reports consumed volume in the same unit as remaining capacity and supplies `age_coverage_ratio`. |
 | Known regenerations | `known_regenerations`: observed total plus any historical offset. Optionally add `tracked_regenerations`, `previous_regenerations` and `last_regeneration`. Derive the count from observed cycles, not button presses. It can miss cycles while HA is offline. The one-cycle historical shortcut only changes the selected local helper. |
 | Salt estimate | `salt_initialized` and `salt_stock`. Optionally add `salt_used`, `salt_per_cycle` and `salt_cycles`. Calibrate the estimate from physical stock and your controller's consumption; there is no universal dose per cycle. |
 | Salt calibration | The estimate's initialization flag, `salt_calibration_kg`, `salt_calibration_cycles` and `calibrate_salt`. The supplied script should initialize **only local helpers** with the entered values. |

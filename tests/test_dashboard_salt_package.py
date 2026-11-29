@@ -19,10 +19,13 @@ KG = "input_number.runxin_salt_corrected_kg"
 DOSE = "input_number.runxin_salt_nominal_dose"
 CORRECT = "script.runxin_correct_salt_estimate"
 ESTIMATE = "sensor.runxin_estimated_salt_remaining"
+RESIN_INPUT = "input_number.runxin_resin_cycles_correction"
+RESIN_CORRECT = "script.runxin_correct_resin_estimate"
+RESIN_ESTIMATE = "sensor.runxin_estimated_resin_cycles"
 
 
 @pytest.mark.asyncio
-async def test_salt_correction_keeps_observed_cycles_and_applies_the_saved_dose(tmp_path):
+async def test_salt_and_resin_share_observed_cycles_but_keep_separate_baselines(tmp_path):
     config = load_yaml_dict(DASHBOARD / "runxin-salt-package.yaml")
     hass = HomeAssistant(str(tmp_path))
     loader.async_setup(hass)
@@ -40,6 +43,7 @@ async def test_salt_correction_keeps_observed_cycles_and_applies_the_saved_dose(
         await hass.async_block_till_done()
 
         assert hass.states.get(ESTIMATE).state == "unavailable"
+        assert hass.states.get(RESIN_ESTIMATE).state == "unavailable"
         await call("input_number", "set_value", DOSE, value=2.5)
         await call("input_number", "set_value", KG, value=10)
         await call("script", "turn_on", CORRECT)
@@ -50,14 +54,26 @@ async def test_salt_correction_keeps_observed_cycles_and_applies_the_saved_dose(
         await call("script", "turn_on", CORRECT)
         assert float(hass.states.get(ESTIMATE).state) == 9
         assert hass.states.get(CYCLES).state == "1"
+        await call("input_number", "set_value", RESIN_INPUT, value=200)
+        await call("script", "turn_on", RESIN_CORRECT)
+        assert hass.states.get(RESIN_ESTIMATE).state == "200"
 
         # Editing the nominal dose alone must not reinterpret past cycles.
         await call("input_number", "set_value", DOSE, value=5)
+        await call("input_number", "set_value", RESIN_INPUT, value=0)
         await call("counter", "increment", CYCLES)
+        assert float(hass.states.get(ESTIMATE).state) == 6.5
+        assert hass.states.get(RESIN_ESTIMATE).state == "201"
+
+        # A resin change resets the resin baseline only when explicitly saved.
+        await call("script", "turn_on", RESIN_CORRECT)
+        assert hass.states.get(RESIN_ESTIMATE).state == "0"
+        assert hass.states.get(CYCLES).state == "2"
         assert float(hass.states.get(ESTIMATE).state) == 6.5
 
         await call("counter", "reset", CYCLES)
         assert hass.states.get(ESTIMATE).state == "unavailable"
+        assert hass.states.get(RESIN_ESTIMATE).state == "unavailable"
     finally:
         await hass.async_stop(force=True)
 
