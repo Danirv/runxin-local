@@ -30,6 +30,8 @@ On the first run, check that the view shows your device and its charts; there ma
 
 ## Data and controls
 
+The overview shows the local link, active alerts and estimated autonomy. The source data and graphs are under **Capacity and consumption**. Cards group the regeneration settings, clock and phase durations; controls stay separate.
+
 - **Daily consumption** shows daily changes from Recorder statistics for the integration's daily counter. **Flow** shows 12 hours of history; **remaining capacity** shows seven days. Keep these entities in [Recorder](https://www.home-assistant.io/integrations/recorder/) and allow data to accumulate. Native fallback charts do not use the same aggregation or styling as ApexCharts.
 - **Estimated autonomy** is enabled when the device has daily consumption and remaining capacity readings. It divides the current capacity by the daily average from Recorder, using up to seven days and at least 24 consecutive hours of usable statistics. It does not need a helper. If Recorder has no suitable data, consumption is zero, or the current capacity is unavailable, the panel leaves the number of days blank. The result is an estimate based on recent use; it does not predict the controller’s next regeneration date. The daily chart can show several days even when the autonomy estimate uses fewer hours: the estimate starts from the most recent continuous run of usable hourly statistics. The weekly average reported by the controller is separate from this calculation.
 - **Regeneration and clock** use the existing integration controls. The regeneration shortcut asks for confirmation, and Runxin Local checks the controller's state before sending the command. A missing reading is not shown as zero. Controls absent for the selected model are omitted.
@@ -83,5 +85,9 @@ If you already track those values, copy [dashboard-with-helpers.yaml](../example
 | Salt calibration | The estimate's initialization flag, `salt_calibration_kg`, `salt_calibration_cycles` and `calibrate_salt`. The supplied script should initialize **only local helpers** with the entered values. |
 | 25 kg with local tracking | `register_salt_bag` optionally replaces the direct write. Use your own script for this same device: write the 25 kg setting once, check the result, then update the local records. It should not register the refill if the write failed. |
 | Estimated resin progress | `resin_life`, `resin_remaining`: your own estimates to the configured reminder, derived from comparable observed cycle counts. The native threshold is not an actual lifetime guarantee. |
+
+If you already have an autonomy sensor, map its numeric state in days to `autonomy_days` (which takes precedence over `water_7_days`) and optionally map `water_daily_average`. An unavailable household estimate displays as missing. If you already have a resin threshold helper, map it to `resin_threshold`.
+
+To try the panel alongside an existing one, paste the helper mapping into a separate dashboard. Keep your original dashboard, helpers and automations. If you already track regeneration or salt, leave the optional package and its counter off. If the configured `register_salt_bag` script is unavailable or not assigned to the device, the dashboard shows an explanation instead of offering the direct write.
 
 See [Usage](usage.md) for data meanings, units and model-specific controls.

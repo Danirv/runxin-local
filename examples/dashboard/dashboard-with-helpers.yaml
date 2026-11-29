@@ -5,6 +5,9 @@ strategy:
   # device_id: your_home_assistant_device_registry_id
   helpers:
     water_7_days: sensor.example_water_7_days
+    # If the existing setup already has an autonomy sensor, use it instead:
+    # autonomy_days: sensor.example_autonomy_days
+    # water_daily_average: sensor.example_daily_average
     known_regenerations: sensor.example_known_regenerations
     tracked_regenerations: counter.example_tracked_regenerations
     previous_regenerations: input_number.example_previous_regenerations
@@ -23,3 +26,4 @@ strategy:
     salt_dose_setting: input_number.example_salt_dose_setting
     resin_life: sensor.example_estimated_resin_life
     resin_remaining: sensor.example_regenerations_to_resin_reminder
+    # resin_threshold: sensor.example_native_resin_threshold

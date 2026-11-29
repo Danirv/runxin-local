@@ -3,8 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const source = readFileSync(new URL("../../examples/dashboard/runxin-dashboard.js", import.meta.url));
-const { generateDashboard, hourlyWaterUse, recorderWaterUse, waterEstimate, resinEstimate, resolveCardFeatures } =
-  await import("data:text/javascript;base64," + source.toString("base64"));
+const {
+  generateDashboard, hourlyWaterUse, recorderWaterUse, waterEstimate, resinEstimate, resolveCardFeatures,
+  configuredWaterEstimate, overviewStatus, sharedWaterRequest,
+} = await import("data:text/javascript;base64," + source.toString("base64"));
 
 function entity(device_id, entity_id, translation_key, opts = {}) {
   return {
@@ -90,9 +92,9 @@ test("renamed entities, model capabilities and locale-specific chart titles", as
   const [a, b] = d.views;
   const graphs = cardsIn(a).filter((c) => c.type === "custom:apexcharts-card");
   assert.equal(graphs.length, 3);
-  assert.equal(graphs[0].header.title, "Consum diari · últims 7 dies");
-  assert.deepEqual(graphs.map((c) => c.series[0].entity), [daily.entity_id, flow.entity_id, capacity.entity_id]);
-  assert.deepEqual(graphs[0].series[0].statistics, { type: "change", period: "day", align: "start" });
+  assert.equal(graphs[1].header.title, "Consum diari · últims 7 dies");
+  assert.deepEqual(graphs.map((c) => c.series[0].entity), [capacity.entity_id, daily.entity_id, flow.entity_id]);
+  assert.deepEqual(graphs[1].series[0].statistics, { type: "change", period: "day", align: "start" });
   const [regenerate, bag] = actionCards(a).map((c) => c.tap_action);
   assert.equal(regenerate.target.entity_id, start.entity_id);
   assert.ok(regenerate.confirmation.text.includes("mou la vàlvula"));
@@ -120,10 +122,14 @@ test("Spanish phone view keeps local labels and room for graph axes and long sta
   const result = await generateDashboard({ device_id: "a" }, hass("es", registry), features);
   const view = result.views[0];
   const cards = cardsIn(view);
-  const names = (role) => cards.find((c) => c.entity === fixture(role).entity_id);
+  const names = (role) => cards.flatMap((c) => [c, ...(c.entities ?? [])])
+    .find((c) => c.entity === fixture(role).entity_id);
+  const program = cards.find((c) => c.title === "Programación del ciclo");
+  assert.ok(program.entities.includes(names("work_pattern")));
+  assert.ok(program.entities.includes(names("regeneration_pattern")));
   assert.equal(names("work_pattern").name, "Patrón de trabajo");
-  assert.equal(names("work_pattern").grid_options.columns, 12);
-  assert.equal(names("regeneration_pattern").grid_options.columns, 12);
+  assert.equal(program.grid_options.columns, 12);
+  assert.ok(program.entities.every((row) => row.type === "simple-entity" && row.tap_action.action === "more-info"));
   assert.equal(names("weekly_average").name, "Media semanal del controlador");
   assert.equal(names("resin_regeneration_alarm_number").name, "Umbral de resina");
   assert.equal(names("last_sync").name, "Última lectura");
@@ -143,9 +149,9 @@ test("uses native graphs without HACS resources and falls back to English", asyn
   assert.equal(d.views.length, 1);
   const cards = cardsIn(d.views[0]);
   assert.deepEqual(cards.filter((c) => c.type.startsWith("custom:")).map((c) => c.type),
-    ["custom:runxin-local-estimate-card"]);
+    ["custom:runxin-local-estimate-card", "custom:runxin-local-estimate-card"]);
   assert.deepEqual(cards.find((c) => c.type === "statistics-graph").stat_types, ["change"]);
-  assert.deepEqual(cards.filter((c) => c.type === "history-graph").map((c) => c.hours_to_show), [12, 168]);
+  assert.deepEqual(cards.filter((c) => c.type === "history-graph").map((c) => c.hours_to_show), [168, 12]);
 });
 
 const hour = 3600000;
@@ -157,6 +163,50 @@ function sums(length, step = 10, windowEnd = end) {
   }));
 }
 const volume = (state, unit = "L") => ({ state, attributes: { unit_of_measurement: unit } });
+
+test("overview and detail keep the same personal estimate and do not substitute stale data", async () => {
+  const states = {
+    "sensor.personal_days": volume("5.2", "d"),
+    "sensor.personal_average": volume("0.44", "m³/d"),
+    [comm.entity_id]: { state: "off" },
+    [alerts.entity_id]: { state: "0" },
+  };
+  const client = hass("ca", entries, states);
+  const d = await generateDashboard({ device_id: "a", helpers: {
+    autonomy_days: "sensor.personal_days", water_daily_average: "sensor.personal_average",
+  } }, client, features);
+  const [overview, detail] = cardsIn(d.views[0]).filter((c) => ["overview", "water"].includes(c.mode));
+  assert.equal(d.views[0].sections[0].cards[2], overview);
+  assert.equal(detail.consumption, undefined);
+  const expected = { days: 5.2, average: 0.44, unit: "m³/d" };
+  assert.deepEqual(configuredWaterEstimate(overview.water, states), expected);
+  assert.deepEqual(configuredWaterEstimate(detail, states), expected);
+  assert.equal(configuredWaterEstimate(detail, { ...states, "sensor.personal_days": { state: "unavailable" } }).days, null);
+  assert.deepEqual(overviewStatus(client, overview), { connection: "ok", alerts: 0 });
+  assert.deepEqual(overviewStatus({ ...client, connected: false }, overview), { connection: "unknown", alerts: null });
+  states[comm.entity_id].state = "on";
+  assert.deepEqual(overviewStatus(client, overview), { connection: "problem", alerts: null });
+  states[comm.entity_id].state = "off";
+  states[alerts.entity_id].state = "2";
+  assert.deepEqual(overviewStatus(client, overview), { connection: "ok", alerts: 2 });
+});
+
+test("overview and detail share a single Recorder request across hass state updates", async () => {
+  const connection = {};
+  const messages = [];
+  const client = { connection, async callWS(message) {
+    messages.push(message.type);
+    return message.type === "recorder/get_statistics_metadata"
+      ? [{ unit_class: "volume", has_sum: true, statistics_unit_of_measurement: "L" }]
+      : { [daily.entity_id]: sums(25) };
+  } };
+  const overview = sharedWaterRequest(client, daily.entity_id, "L", end, end);
+  const detail = sharedWaterRequest({ ...client }, daily.entity_id, "L", end, end);
+  assert.equal(overview, detail);
+  await detail.promise;
+  assert.deepEqual(overview.history, { total: 240, hours: 24 });
+  assert.deepEqual(messages, ["recorder/get_statistics_metadata", "recorder/statistics_during_period"]);
+});
 
 test("water autonomy ignores partial hours, gaps, and the total from before the window", () => {
   const rows = [...sums(170), { start: end, end: end + hour, sum: 10000 }];
@@ -217,7 +267,7 @@ test("maintenance follows one device and preserves configured household estimate
     hass("ca", registry.filter((entry) => entry.device_id === "a"), states), features);
   assert.ok(cardsIn(single.views[0]).some((card) => card.mode === "resin"));
   const base = (await scoped({})).views[0];
-  const [water, resin] = cardsIn(base).filter((c) => c.type === "custom:runxin-local-estimate-card");
+  const [water, resin] = cardsIn(base).filter((c) => ["water", "resin"].includes(c.mode));
   assert.equal(water.consumption, daily.entity_id);
   assert.equal(resin.threshold, threshold.entity_id);
   assert.ok(actionCards(base).some((c) => c.tap_action.perform_action === "script.turn_on" &&
@@ -226,7 +276,7 @@ test("maintenance follows one device and preserves configured household estimate
     resin_life: "sensor.existing_resin", water_7_days: "sensor.existing_water", salt_stock: "sensor.existing_salt",
   } })).views[0];
   assert.ok(cardsIn(existing).some((c) => c.mode === "water" && c.helper === "sensor.existing_water"));
-  assert.ok(cardsIn(existing).some((c) => c.entity === "sensor.existing_resin"));
+  assert.ok(cardsIn(existing).some((c) => c.entities?.some((row) => row.entity === "sensor.existing_resin")));
   assert.ok(!JSON.stringify(existing).includes("script.runxin_correct_resin_estimate"));
   assert.ok(!JSON.stringify(existing).includes("script.runxin_correct_salt_estimate"));
 });
@@ -245,12 +295,16 @@ test("a personal script needs an explicit per-device association with multiple s
   const helpers = { register_salt_bag: "script.user_refill", salt_stock: "sensor.user_salt", salt_initialized: "input_boolean.user_calibrated" };
   const states = Object.fromEntries(Object.values(helpers).map((id) => [id, {}]));
   const shared = await generateDashboard({ helpers }, hass("es-MX", entries, states), features);
-  assert.ok(actionCards(shared.views[0]).some((c) => c.tap_action.perform_action === "number.set_value"));
+  assert.ok(!actionCards(shared.views[0]).some((c) => c.tap_action.perform_action === "number.set_value"));
+  assert.ok(cardsIn(shared.views[0]).some((c) => c.content?.includes("script de recarga de sal no está disponible")));
   const scoped = await generateDashboard({ helpers_by_device: { a: helpers } }, hass("es-MX", entries, states), features);
   assert.ok(actionCards(scoped.views[0]).some((c) => c.label === "He añadido un saco de 25 kg" &&
     c.tap_action.perform_action === "script.turn_on" && c.tap_action.target.entity_id === helpers.register_salt_bag));
   assert.ok(!actionCards(scoped.views[0]).some((c) => c.tap_action.perform_action === "number.set_value"));
   assert.ok(!JSON.stringify(scoped.views[1]).includes("script.user_refill"));
+  const missing = await generateDashboard({ device_id: "a", helpers }, hass("es", entries), features);
+  assert.ok(!actionCards(missing.views[0]).some((c) => c.tap_action.perform_action === "number.set_value"));
+  assert.ok(cardsIn(missing.views[0]).some((c) => c.content?.includes("script de recarga de sal no está disponible")));
 });
 
 test("omits ambiguous write targets and explains an empty registry", async () => {
@@ -271,7 +325,7 @@ test("salt estimate appears under Current status and correction is a separate lo
   const scoped = await generateDashboard({ salt_package: true, device_id: "a" }, hass("ca", entries, states), features);
   const firstSection = scoped.views[0].sections[0].cards;
   assert.equal(firstSection[0].heading, "Estat actual");
-  assert.equal(firstSection[2].entity, "sensor.runxin_estimated_salt_remaining");
+  assert.equal(firstSection[3].entity, "sensor.runxin_estimated_salt_remaining");
   const actions = actionCards(scoped.views[0]).map((c) => c.tap_action);
   assert.ok(actions.some((action) => action.perform_action === "script.turn_on" &&
     action.target.entity_id === "script.runxin_correct_salt_estimate"));

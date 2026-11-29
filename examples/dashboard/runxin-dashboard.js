@@ -13,8 +13,11 @@ const LOCALES = {
     calibrate: "Salt calibration", none: "No matching Runxin Local device found.",
     noData: "No data", flow: "Flow", today: "Consumption today", remaining: "Remaining capacity",
     waterChart: "Daily consumption · last 7 days", flowChart: "Flow · last 12 hours",
-    capacityChart: "Remaining capacity · last 7 days", localOk: "Local connection OK",
-    localError: "Local communication problem", alerts: "Active alerts", clear: "No active alerts",
+    capacityChart: "Remaining capacity · last 7 days",
+    localError: "Local communication problem", alerts: "Active alerts",
+    localShort: "Local OK", clearShort: "No alerts", controllerSettings: "Regeneration program",
+    currentTime: "Current time", homeEstimate: "Existing household estimate", resinStatus: "Resin status",
+    saltScriptMissing: "The configured salt refill script is unavailable. Check its entity ID and device assignment.",
     force: "Start regeneration", forceDesc: "Request a complete regeneration cycle",
     forceConfirm: "This moves the valve and uses water and salt. Start regeneration?",
     sync: "Sync clock", syncDesc: "Copy the current time from Home Assistant",
@@ -59,8 +62,11 @@ const LOCALES = {
     calibrate: "Calibratge de sal", none: "No s’ha trobat cap dispositiu Runxin Local que coincideixi.",
     noData: "Sense dades", flow: "Cabal", today: "Consum avui", remaining: "Capacitat restant",
     waterChart: "Consum diari · últims 7 dies", flowChart: "Cabal · últimes 12 hores",
-    capacityChart: "Capacitat restant · últims 7 dies", localOk: "Connexió local correcta",
-    localError: "Problema de comunicació local", alerts: "Avisos actius", clear: "Sense avisos actius",
+    capacityChart: "Capacitat restant · últims 7 dies",
+    localError: "Problema de comunicació local", alerts: "Avisos actius",
+    localShort: "Local OK", clearShort: "Sense avisos", controllerSettings: "Programació del cicle",
+    currentTime: "Hora actual", homeEstimate: "Estimació del seguiment propi", resinStatus: "Estat de la resina",
+    saltScriptMissing: "L’script de càrrega de sal no està disponible. Revisa l’ID de l’entitat i el dispositiu assignat.",
     force: "Forçar regeneració", forceDesc: "Demanar l’inici d’un cicle complet",
     forceConfirm: "Aquesta acció mou la vàlvula i consumeix aigua i sal. Vols iniciar la regeneració?",
     sync: "Sincronitzar rellotge", syncDesc: "Copiar l’hora actual de Home Assistant",
@@ -105,8 +111,11 @@ const LOCALES = {
     calibrate: "Calibración de sal", none: "No se ha encontrado ningún dispositivo Runxin Local que coincida.",
     noData: "Sin datos", flow: "Caudal", today: "Consumo hoy", remaining: "Capacidad restante",
     waterChart: "Consumo diario · últimos 7 días", flowChart: "Caudal · últimas 12 horas",
-    capacityChart: "Capacidad restante · últimos 7 días", localOk: "Conexión local correcta",
-    localError: "Problema de comunicación local", alerts: "Avisos activos", clear: "Sin avisos activos",
+    capacityChart: "Capacidad restante · últimos 7 días",
+    localError: "Problema de comunicación local", alerts: "Avisos activos",
+    localShort: "Local OK", clearShort: "Sin avisos", controllerSettings: "Programación del ciclo",
+    currentTime: "Hora actual", homeEstimate: "Estimación del seguimiento propio", resinStatus: "Estado de la resina",
+    saltScriptMissing: "El script de recarga de sal no está disponible. Revisa el ID de la entidad y el dispositivo asignado.",
     force: "Forzar regeneración", forceDesc: "Solicitar el inicio de un ciclo completo",
     forceConfirm: "Esta acción mueve la válvula y consume agua y sal. ¿Quieres iniciar la regeneración?",
     sync: "Sincronizar reloj", syncDesc: "Copiar la hora actual de Home Assistant",
@@ -171,13 +180,14 @@ const ROLES = {
   number: ["salt_addition", "raw_water_hardness", "continuous_water_time", "flow_rate_off"],
 };
 const HELPERS = {
-  water_7_days: "sensor", known_regenerations: "sensor", tracked_regenerations: "counter",
+  water_7_days: "sensor", autonomy_days: "sensor", water_daily_average: "sensor",
+  known_regenerations: "sensor", tracked_regenerations: "counter",
   previous_regenerations: "input_number", last_regeneration: "input_datetime",
   salt_stock: "sensor", salt_used: "sensor", salt_per_cycle: "sensor", salt_cycles: "counter",
   salt_initialized: "input_boolean", salt_calibration_kg: "input_number",
   salt_calibration_cycles: "input_number", register_salt_bag: "script", calibrate_salt: "script",
   salt_corrected_kg: "input_number", correct_salt: "script", salt_dose_setting: "input_number",
-  resin_life: "sensor", resin_remaining: "sensor",
+  resin_life: "sensor", resin_remaining: "sensor", resin_threshold: "sensor",
   resin_cycles_used: "sensor", resin_cycles_correction: "input_number", correct_resin: "script",
 };
 const SALT_PACKAGE_ENTITIES = {
@@ -205,6 +215,8 @@ const jstr = json; // JSON strings are valid quoted Jinja strings.
 const tile = (entity, name) => entity ? { type: "tile", entity, ...(name ? { name } : {}) } : null;
 const fullTile = (entity, name) => entity ? { ...tile(entity, name), grid_options: FULL } : null;
 const inputTile = (entity, name) => ({ ...tile(entity, name), features: [{ type: "numeric-input", style: "buttons" }] });
+const BAD_STATES = ["unknown", "unavailable"];
+const WATER_HELPERS = new Set(["water_7_days", "autonomy_days", "water_daily_average"]);
 
 function texts(language) {
   const key = String(language || "en").toLowerCase().split(/[-_]/)[0];
@@ -245,11 +257,16 @@ function helperEntities(config, id, states, allowShared) {
       if (!Object.hasOwn(custom, key)) delete settings[key];
     }
   }
-  return Object.fromEntries(Object.entries(HELPERS).flatMap(([key, domain]) => {
+  const resolved = Object.fromEntries(Object.entries(HELPERS).flatMap(([key, domain]) => {
     const entity = settings[key];
-    return typeof entity === "string" && ENTITY_ID.test(entity) && entity.startsWith(domain + ".") && states[entity]
+    return typeof entity === "string" && ENTITY_ID.test(entity) && entity.startsWith(domain + ".") &&
+      (states[entity] || WATER_HELPERS.has(key))
       ? [[key, entity]] : [];
   }));
+  // Never replace a household refill workflow with a direct controller write.
+  const requestedScript = custom.register_salt_bag ??
+    (!allowShared && !Object.hasOwn(custom, "register_salt_bag") ? config.helpers?.register_salt_bag : null);
+  return { ...resolved, saltScriptMissing: Boolean(requestedScript && !resolved.register_salt_bag) };
 }
 
 function section(heading, cards) {
@@ -259,6 +276,13 @@ function section(heading, cards) {
 
 function basicRows(pairs) {
   return pairs.filter(([, entity]) => entity).map(([label, entity]) => tile(entity, label));
+}
+
+function readingsCard(title, pairs) {
+  const entities = pairs.filter(([, entity]) => entity).map(([name, entity]) => ({
+    entity, name, type: "simple-entity", tap_action: MORE,
+  }));
+  return entities.length ? { type: "entities", title, entities, show_header_toggle: false, grid_options: FULL } : null;
 }
 
 function summary(primary, secondary, icon, ids, color = "blue") {
@@ -276,7 +300,7 @@ function conditional(entity, stateValue, card) {
 function available(entity, card, conditions = [], allowUnpressed = false) {
   return entity ? { type: "conditional", conditions: [
     // Button state is the last press timestamp (unknown before the first press).
-    { condition: "state", entity, state_not: allowUnpressed ? "unavailable" : ["unknown", "unavailable"] },
+    { condition: "state", entity, state_not: allowUnpressed ? "unavailable" : BAD_STATES },
     ...conditions,
   ], card } : null;
 }
@@ -309,22 +333,6 @@ function chart(entity, title, kind, apex, label) {
     apex_config: { dataLabels: { enabled: false }, legend: { show: false },
       ...(kind === "capacity" ? { stroke: { curve: "stepline" } } : {}) }, grid_options: { columns: 12, rows: 5 },
   };
-}
-
-function diagnostics(e, t, mushroom) {
-  const { communication_problem: comm, active_alerts: alerts } = e;
-  if (!mushroom) return basicRows([[t.localConnection, comm], [t.alerts, alerts]]);
-  // A missing communication/alert value is not evidence of a healthy system.
-  const signal = comm ? state(comm) : '"unknown"';
-  const count = alerts ? state(alerts) : '"unknown"';
-  const ok = `c == 'off' and is_number(a) and a | int == 0`;
-  const prefix = `{% set c = ${signal} %}{% set a = ${count} %}`;
-  return [summary(
-    `${prefix}{{ ${jstr(t.localError)} if c == 'on' else (${jstr(t.alerts)} ~ ': ' ~ a) if is_number(a) and a | int > 0 else ${jstr(t.clear)} if ${ok} else ${jstr(t.noData)} }}`,
-    `${prefix}{{ ${jstr(t.localOk)} if c == 'off' else ${jstr(t.localError)} if c == 'on' else ${jstr(t.noData)} }}`,
-    "mdi:shield-outline", [comm, alerts],
-    `${prefix}{{ 'red' if c == 'on' or (is_number(a) and a | int > 0) else 'green' if ${ok} else 'amber' }}`,
-  )];
 }
 
 const estimateCard = (mode, config) => ({ type: "custom:" + ESTIMATE_CARD, mode, ...config, grid_options: FULL });
@@ -387,17 +395,66 @@ export async function recorderWaterUse(hass, entity, unit, end) {
   return hourlyWaterUse(rows[entity] ?? [], end);
 }
 
-function autonomy(e, h) {
+function waterConfig(e, h) {
+  if (h.autonomy_days) return { daysHelper: h.autonomy_days, averageHelper: h.water_daily_average };
   if (!e.residual_water || !(h.water_7_days || e.daily_water)) return null;
-  return estimateCard("water", { capacity: e.residual_water, ...(h.water_7_days
-    ? { helper: h.water_7_days } : { consumption: e.daily_water }) });
+  return { capacity: e.residual_water, ...(h.water_7_days
+    ? { helper: h.water_7_days } : { consumption: e.daily_water }) };
+}
+
+export function configuredWaterEstimate(config, states, history) {
+  if (!config) return null;
+  if (config.daysHelper) {
+    const avg = states[config.averageHelper];
+    return { days: reading(states[config.daysHelper]), average: reading(avg), unit: unitOf(avg) };
+  }
+  const capacity = states[config.capacity];
+  if (config.helper) {
+    const helper = states[config.helper];
+    const sample = { total: reading(helper), hours: Number(helper?.attributes?.age_coverage_ratio) * HISTORY_HOURS };
+    return waterEstimate(sample, unitOf(helper), capacity);
+  }
+  return waterEstimate(history, unitOf(capacity), capacity);
+}
+
+const waterRequests = new WeakMap();
+
+export function sharedWaterRequest(hass, entity, unit, end, now) {
+  // HA replaces its hass object on state changes; its connection remains stable.
+  const source = hass.connection ?? hass;
+  let cache = waterRequests.get(source);
+  if (!cache) waterRequests.set(source, cache = new Map());
+  const previous = cache.get(entity);
+  if (previous?.unit === unit && previous.end === end && (!previous.retryAt || previous.retryAt > now)) return previous;
+  const request = {
+    unit, end,
+    history: previous?.unit === unit && previous.end === end - HOUR ? previous.history : null,
+  };
+  cache.set(entity, request);
+  request.promise = recorderWaterUse(hass, entity, unit, end).then((history) => {
+    request.history = history;
+  }).catch(() => {
+    request.history = null;
+    request.retryAt = Date.now() + 5 * 60000;
+  });
+  return request;
+}
+
+export function overviewStatus(hass, config) {
+  const live = hass.connected !== false;
+  const link = live && hass.states[config.comm]?.state;
+  const count = live && link !== "on" ? reading(hass.states[config.alerts]) : null;
+  return {
+    connection: link === "off" ? "ok" : link === "on" ? "problem" : "unknown",
+    alerts: Number.isInteger(count) && (count > 0 || link === "off") ? count : null,
+  };
 }
 
 function packageResin(e, h, t) {
   if (h.resin_life || h.resin_remaining) return [];
   return [
     h.resin_cycles_used ? estimateCard("resin", {
-      cycles: h.resin_cycles_used, threshold: e.resin_regeneration_alarm_number,
+      cycles: h.resin_cycles_used, threshold: h.resin_threshold || e.resin_regeneration_alarm_number,
     }) : null,
     h.resin_cycles_used && h.resin_cycles_correction && h.correct_resin
       ? inputTile(h.resin_cycles_correction, t.resinBaseline) : null,
@@ -411,7 +468,7 @@ function currentStatus(e, t, mushroom) {
   const { station, flow_rate: flow, daily_water: daily, residual_water: remaining } = e;
   const pairs = [[t.flow, flow], [t.today, daily], [t.remaining, remaining]];
   const entities = [station, flow, daily, remaining];
-  if (!mushroom || !station) return [...basicRows([[t.phase, station], ...pairs]), ...diagnostics(e, t, false)];
+  if (!mushroom || !station) return basicRows([[t.phase, station], ...pairs]);
   const phases = json(Object.fromEntries(STATIONS.map((key, i) => [key, t.stations[i]])));
   const prefix = "{% set s = " + state(station) + " %}";
   const readings = pairs.filter(([, id]) => id).map(([label, id]) => label + ": " + display(id)).join(" · ");
@@ -421,7 +478,7 @@ function currentStatus(e, t, mushroom) {
     prefix + "{{ 'mdi:water-check' if s == 'in_service' else 'mdi:valve-closed' if s == 'closed' else 'mdi:water-alert' if s not in " + json(STATIONS) + " else 'mdi:recycle-variant' }}",
     entities,
     prefix + "{{ 'green' if s == 'in_service' else 'red' if s == 'closed' else 'amber' if s not in " + json(STATIONS) + " or s in ['pause_1','pause_2'] else 'blue' }}",
-  ), ...diagnostics(e, t, true)];
+  )];
 }
 
 function availablePhase(e, t, mushroom) {
@@ -496,20 +553,22 @@ function calibrateSalt(h, t) {
 function buildView(id, e, h, hass, t, config, features) {
   const { mushroom, apex } = features;
   const device = hass.devices?.[id];
-  const [status, ...statusDetails] = currentStatus(e, t, mushroom);
+  const water = waterConfig(e, h);
+  const system = { comm: e.communication_problem, alerts: e.active_alerts };
+  const overview = water || system.comm || system.alerts ? estimateCard("overview", { water, ...system }) : null;
   const schedule = e.regenerating_trigger_time || e.reference_schedule || e.wash_initiation_time;
   const scheduleLabel = e.regenerating_trigger_time ? t.cycleStart :
     e.reference_schedule ? t.referenceSchedule : t.washStart;
   const clock = e.device_clock || e.reference_clock;
   const salt = e.salt_addition || e.reference_salt;
-  const saltAction = e.salt_addition && (h.register_salt_bag
+  const saltWarning = { type: "markdown", content: t.saltScriptMissing, grid_options: FULL };
+  const saltAction = e.salt_addition && (h.saltScriptMissing
+    ? saltWarning
+    : h.register_salt_bag
     ? available(e.salt_addition, action(h.register_salt_bag, t.bag, t.trackedBag, "mdi:plus-circle", "blue",
       "script.turn_on", null, t.trackedConfirm, t))
     : action(e.salt_addition, t.bag, t.bagDesc, "mdi:plus-circle", "blue",
       "number.set_value", { value: 25 }, t.bagConfirm, t));
-  const durations = [[e.backwash_time, t.stations[1]], [e.slow_wash_time, t.washSlow],
-    [e.refill_time, t.stations[3]], [e.wash_time, t.stations[4]]]
-    .filter(([entity]) => entity).map(([entity, name]) => ({ entity, name }));
   const alertCard = (role) => conditional(e[role], "on", fullTile(e[role], t.alarmLabels[ALARMS.indexOf(role)]));
   const canRegenerate = [
     e.station && { condition: "state", entity: e.station, state: "in_service" },
@@ -520,35 +579,39 @@ function buildView(id, e, h, hass, t, config, features) {
     path: "runxin-" + id, icon: ICON, max_columns: 2, dense_section_placement: false, cards: [],
     sections: [
       section(t.now, [
-        status, ...estimatedSalt(h, t, mushroom), ...statusDetails, tile(e.vacation_status, t.vacation),
-        ...(!mushroom || !apex ? [{ type: "markdown", content: t.needed }] : []),
+        ...currentStatus(e, t, mushroom), overview, ...estimatedSalt(h, t, mushroom),
       ]),
       section(t.water, [
-        autonomy(e, h),
+        water && estimateCard("water", { ...water, comm: system.comm }),
+        chart(e.residual_water, t.capacityChart, "capacity", apex, t.remaining),
         chart(e.daily_water, t.waterChart, "daily", apex, t.today),
         chart(e.flow_rate, t.flowChart, "flow", apex, t.flow),
-        chart(e.residual_water, t.capacityChart, "capacity", apex, t.remaining),
         fullTile(e.weekly_average, t.weeklyAverage),
       ]),
       section(t.regen, [
         ...historicalRegenerations(h, t, mushroom),
-        fullTile(e.regeneration_pattern, t.regenerationMode), fullTile(e.work_pattern, t.workPattern),
-        tile(schedule, scheduleLabel), tile(e.maximum_regeneration_interval, t.interval), ...availablePhase(e, t, mushroom),
+        readingsCard(t.controllerSettings, [[t.regenerationMode, e.regeneration_pattern], [t.workPattern, e.work_pattern],
+          [scheduleLabel, schedule], [t.interval, e.maximum_regeneration_interval], [t.vacation, e.vacation_status]]),
+        ...availablePhase(e, t, mushroom),
         e.station && action(e.force_regeneration, t.force, t.forceDesc, "mdi:recycle-variant", "orange",
           "button.press", null, t.forceConfirm, t, canRegenerate),
-        tile(clock, t.clock), tile(e.clock_drift, t.drift),
+        readingsCard(t.clock, [[t.currentTime, clock], [t.drift, e.clock_drift]]),
         action(e.sync_clock, t.sync, t.syncDesc, "mdi:clock-check", "blue", "button.press", null, null, t),
-        durations.length ? { type: "entities", title: t.duration, entities: durations, show_header_toggle: false, grid_options: FULL } : null,
+        readingsCard(t.duration, [[t.stations[1], e.backwash_time], [t.washSlow, e.slow_wash_time],
+          [t.stations[3], e.refill_time], [t.stations[4], e.wash_time]]),
       ]),
       section(t.salt, [
-        saltAction, fullTile(salt, t.added),
+        saltAction,
+        e.salt_addition && conditional(h.register_salt_bag, BAD_STATES, saltWarning),
+        fullTile(salt, t.added),
         alertCard("salt_shortage_reminder"), alertCard("salt_shortage_alarm"),
         ...correctSalt(h, t),
       ]),
       section(t.maintenance, [
-        tile(e.resin_volume, t.resinVolume), tile(e.resin_regeneration_alarm_number, t.resinTarget),
+        readingsCard(t.resinStatus, [[t.resinVolume, e.resin_volume],
+          [t.resinTarget, h.resin_threshold || e.resin_regeneration_alarm_number],
+          [t.resinLife, h.resin_life], [t.resinRemaining, h.resin_remaining]]),
         fullTile(e.filter_work_days, t.filterInterval),
-        fullTile(h.resin_life, t.resinLife), fullTile(h.resin_remaining, t.resinRemaining),
         ...packageResin(e, h, t),
         alertCard("resin_replacement"), alertCard("filter_reminder"),
       ]),
@@ -556,6 +619,7 @@ function buildView(id, e, h, hass, t, config, features) {
         ...basicRows([[t.localConnection, e.communication_problem], [t.alerts, e.active_alerts],
           [t.lastSync, e.last_sync], [t.pollingMode, e.polling_mode], [t.scan, e.scan_interval], [t.failed, e.failed_polls]]),
         ...["valve_closed_alarm", "clock_fault", "memory_fault", "multiple_position_fault", "no_position_fault"].map(alertCard),
+        ...(!mushroom || !apex ? [{ type: "markdown", content: t.needed }] : []),
       ]),
       section(t.configured, basicRows([[t.hardness, e.raw_water_hardness],
         [t.continuousFlow, e.continuous_water_time], [t.cutoffFlow, e.flow_rate_off]])),
@@ -629,7 +693,8 @@ if (globalThis.customElements && !customElements.get(ESTIMATE_CARD)) {
       const hass = this.homeAssistant, config = this.config;
       if (!this.isConnected || !hass || !config) return;
       const t = texts(hass.language);
-      const fmt = new Intl.NumberFormat(hass.locale?.language || hass.language || "en", { maximumFractionDigits: 2 });
+      const language = hass.locale?.language || hass.language || "en";
+      const fmt = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
       if (config.mode === "resin") {
         const resin = resinEstimate(hass.states[config.cycles], hass.states[config.threshold]);
         this.show(t.resinCycles, resin ? [
@@ -641,42 +706,82 @@ if (globalThis.customElements && !customElements.get(ESTIMATE_CARD)) {
         ] : [t.resinNeedsCalibration]);
         return;
       }
-      const capacity = hass.states[config.capacity];
-      let unit, history;
-      if (config.helper) {
-        const helper = hass.states[config.helper];
-        const fraction = helper?.attributes?.age_coverage_ratio;
-        unit = unitOf(helper);
-        history = { total: reading(helper), hours: Number(fraction) * HISTORY_HOURS };
-      } else {
+      const health = overviewStatus(hass, config);
+      const live = hass.connected !== false && (!config.comm || health.connection === "ok");
+      const water = config.mode === "overview" ? config.water : config;
+      let history;
+      if (water?.consumption) {
         // Give Recorder a few minutes to publish the just-completed hour.
         const now = Date.now(), end = Math.floor((now - 5 * 60000) / HOUR) * HOUR;
-        const consumption = hass.states[config.consumption];
-        unit = unitOf(capacity);
-        if (unit && consumption?.attributes?.state_class === "total_increasing") {
-          let request = this.request;
-          if (request?.unit !== unit || request.end !== end || (request.retryAt && request.retryAt <= now)) {
-            const previous = request?.unit === unit && request.end === end - HOUR ? request.history : null;
-            request = this.request = { unit, end, history: previous };
-            recorderWaterUse(hass, config.consumption, unit, end).then((result) => {
-              request.history = result;
-            }).catch(() => {
-              request.history = null;
-              request.retryAt = Date.now() + 5 * 60000;
-            }).finally(() => {
+        const consumption = hass.states[water.consumption];
+        const unit = unitOf(hass.states[water.capacity]);
+        if (live && unit && consumption?.attributes?.state_class === "total_increasing") {
+          const request = sharedWaterRequest(hass, water.consumption, unit, end, now);
+          if (request !== this.request) {
+            this.request = request;
+            request.promise.then(() => {
               if (this.request === request) this.update();
             });
           }
           history = request.history;
         }
       }
-      const estimate = waterEstimate(history, unit, capacity);
+      const estimate = live ? configuredWaterEstimate(water, hass.states, history) : null;
+      const daysFormat = water?.helper ? new Intl.NumberFormat(language, { maximumFractionDigits: 1 }) : fmt;
+      const days = estimate?.days == null ? null :
+        "~" + daysFormat.format(estimate.days) + " " + (estimate.days === 1 ? t.day : t.days);
+      if (config.mode === "overview") {
+        const { connection, alerts } = health;
+        this.showBadges([
+          config.comm && [connection === "ok" ? t.localShort : connection === "problem" ? t.localError :
+            t.localConnection + ": " + t.noData, "mdi:lan-connect", connection === "ok" ? "success" :
+              connection === "problem" ? "error" : "warning"],
+          config.alerts && [alerts === 0 ? t.clearShort : t.alerts + ": " +
+            (alerts === null ? t.noData : fmt.format(alerts)), "mdi:shield-check-outline",
+              alerts === 0 ? "success" : alerts === null ? "warning" : "error"],
+          water && [days ?? t.autonomy + ": —", "mdi:progress-clock", "info", t.autonomy],
+        ].filter(Boolean));
+        return;
+      }
+      if (water.daysHelper) {
+        this.show(t.autonomy, [
+          days ?? t.noData,
+          ...(estimate?.average != null ? [t.waterAverage + ": " + fmt.format(estimate.average) +
+            (estimate.unit ? " " + estimate.unit : "")] : []),
+          t.homeEstimate,
+        ]);
+        return;
+      }
       this.show(t.waterAverage, estimate ? [
         fmt.format(estimate.average) + " " + estimate.unit + "/" + t.day,
         t.hoursObserved + ": " + fmt.format(estimate.hours) + " h",
-        ...(estimate.days !== null ? [t.autonomy + ": ~" + fmt.format(estimate.days) + " " + t.days] :
+        ...(days !== null ? [t.autonomy + ": " + days] :
           [estimate.average === 0 ? t.noConsumption : t.autonomy + ": " + t.noData]),
-      ] : [t.insufficient]);
+      ] : [live ? t.insufficient : t.noData]);
+    }
+
+    showBadges(entries) {
+      const content = JSON.stringify(entries);
+      if (this.content === content) return;
+      this.content = content;
+      const bar = document.createElement("div");
+      bar.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:var(--ha-font-size-s, 14px)";
+      for (const [label, icon, tone, title] of entries) {
+        const badge = document.createElement("span");
+        badge.style.cssText = "display:inline-flex;align-items:center;gap:5px;max-width:100%;box-sizing:border-box;" +
+          "min-height:36px;padding:4px 10px;border:1px solid var(--divider-color);border-radius:20px;" +
+          "background:var(--ha-card-background, var(--card-background-color));color:var(--primary-text-color)";
+        if (title) badge.title = title;
+        const visual = document.createElement("ha-icon");
+        visual.setAttribute("icon", icon);
+        visual.setAttribute("aria-hidden", "true");
+        visual.style.cssText = "--mdc-icon-size:16px;flex:none;color:var(--" + tone + "-color,var(--primary-color))";
+        const caption = document.createElement("span");
+        caption.textContent = label;
+        badge.append(visual, caption);
+        bar.append(badge);
+      }
+      this.replaceChildren(bar);
     }
 
     show(title, lines) {

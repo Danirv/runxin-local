@@ -30,6 +30,8 @@ En una primera prova, comprova que la vista mostra el teu equip i que apareixen 
 
 ## Gràfics i controls
 
+El resum mostra la connexió local, els avisos actius i l’autonomia estimada. El detall de l’autonomia i l’historial són a **Capacitat i consum**. La programació, el rellotge i les durades s’agrupen en targetes; les accions queden separades.
+
 - **Consum diari** per canvis diaris de les estadístiques del comptador, **cabal** de les últimes 12 hores i **capacitat restant** dels últims set dies. Cal que [Recorder](https://www.home-assistant.io/integrations/recorder/) enregistri les entitats i hagi tingut temps de recollir dades. Els gràfics natius tenen un estil i una agregació diferents dels d’ApexCharts.
 - **Autonomia estimada** apareix si el model dona lectures de consum diari i de capacitat restant. Divideix la capacitat actual pel consum diari mitjà de Recorder, amb un màxim de set dies i un mínim de 24 hores seguides d’estadístiques comparables. No cal cap helper. Si no hi ha prou historial, el consum mitjà és zero o la capacitat actual no està disponible, no mostra cap nombre de dies. És una estimació segons el consum recent; el controlador pot regenerar abans. El gràfic diari pot mostrar diversos dies encara que l’autonomia faci servir menys hores: l’estimació pren el tram continu més recent amb estadístiques horàries vàlides. La mitjana setmanal del controlador és una lectura independent.
 - **Regeneració i rellotge** utilitzen els controls de Runxin Local. La regeneració demana confirmació i la integració valida l’estat abans d’enviar l’ordre. Si el model no ofereix un control, no es mostra. Les lectures absents no es converteixen en zero.
@@ -83,5 +85,9 @@ Si ja els tens, copia [dashboard-with-helpers.yaml](../examples/dashboard/dashbo
 | Calibratge | Indicador d’estimació inicialitzada, `salt_calibration_kg`, `salt_calibration_cycles` i `calibrate_salt`. L’script ha d’actualitzar **només els helpers locals**. |
 | Sac de 25 kg amb seguiment | `register_salt_bag` substitueix l’escriptura directa si el configures. Ha de correspondre al mateix aparell: comunicar 25 kg una vegada, comprovar el resultat i actualitzar el seguiment local només si l’escriptura s’ha confirmat. |
 | Progrés estimat de resina | `resin_life` i `resin_remaining`: estimacions fins al llindar configurat, derivades de cicles observats comparables. El llindar natiu no garanteix la vida útil real. |
+
+Si ja tens un sensor d’autonomia calculada, assigna’l a `autonomy_days` (valor numèric en dies) i, opcionalment, assigna `water_daily_average`. Té prioritat sobre `water_7_days`. Una estimació pròpia temporalment indisponible es mostra sense dades. Si ja tens un helper per al llindar de resina, assigna’l a `resin_threshold`.
+
+Per provar el panell nou en paral·lel, enganxa l’assignació de helpers en un dashboard separat i conserva el dashboard anterior, els helpers i les automatitzacions. Si ja fas seguiment de sal o regeneracions, no cal activar el paquet opcional ni crear un altre comptador. Si l’script de càrrega `register_salt_bag` no està disponible o falta assignar-lo al dispositiu, el panell ho indica i no ofereix l’escriptura directa.
 
 Consulta la [guia d’ús](usage.ca.md) per al significat de les lectures i els controls de cada model.

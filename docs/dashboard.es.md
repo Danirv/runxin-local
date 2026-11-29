@@ -30,6 +30,8 @@ En la primera prueba, comprueba que la vista muestra tu equipo y aparecen las gr
 
 ## Gráficas y controles
 
+El resumen muestra la conexión local, los avisos activos y la autonomía estimada. El detalle de la autonomía y el historial están en **Capacidad y consumo**. La programación, el reloj y las duraciones se agrupan en tarjetas; las acciones quedan separadas.
+
 - **Consumo diario** por cambios diarios de las estadísticas del contador, **caudal** de las últimas 12 horas y **capacidad restante** de los últimos siete días. [Recorder](https://www.home-assistant.io/integrations/recorder/) debe incluir las entidades y haber acumulado datos. Las gráficas nativas tienen un estilo y agregación distintos a los de ApexCharts.
 - **Autonomía estimada** aparece si el modelo ofrece consumo diario y capacidad restante. Divide la capacidad actual por el consumo medio diario de Recorder, con un máximo de siete días y al menos 24 horas seguidas de estadísticas comparables. No necesita un ayudante. Si falta historial, el consumo medio es cero o no hay lectura de capacidad actual, no muestra un número de días. Es una estimación según el consumo reciente; el controlador puede regenerar antes. La gráfica diaria puede mostrar varios días aunque la autonomía utilice menos horas: la estimación toma el tramo continuo más reciente con estadísticas horarias válidas. La media semanal del controlador es una lectura independiente.
 - **Regeneración y reloj** usan los controles de Runxin Local. La regeneración pide confirmación y la integración comprueba el estado antes de enviar la orden. Los controles que el modelo no ofrece se omiten. La falta de una lectura no se muestra como cero.
@@ -83,5 +85,9 @@ Si ya dispones de ellos, copia [dashboard-with-helpers.yaml](../examples/dashboa
 | Calibración | Indicador de estimación inicializada, `salt_calibration_kg`, `salt_calibration_cycles` y `calibrate_salt`. El script debe actualizar **solo los ayudantes locales**. |
 | Saco de 25 kg con seguimiento | `register_salt_bag` sustituye la escritura directa si lo configuras. Debe corresponder al mismo dispositivo: comunicar 25 kg una vez, verificar el resultado y actualizar el seguimiento local solo si se confirma la escritura. |
 | Progreso estimado de la resina | `resin_life` y `resin_remaining`: estimaciones hasta el umbral configurado, derivadas de ciclos observados comparables. El umbral nativo no garantiza la vida útil real. |
+
+Si ya tienes un sensor de autonomía calculada, asígnalo a `autonomy_days` (estado numérico en días) y, opcionalmente, asigna `water_daily_average`. Tiene prioridad sobre `water_7_days`. Si una estimación propia no está disponible, se muestra sin datos. Si ya tienes un ayudante para el umbral de resina, asígnalo a `resin_threshold`.
+
+Para probar el panel nuevo en paralelo, pega la asignación de ayudantes en otro panel y conserva el anterior, tus ayudantes y automatizaciones. Si ya haces seguimiento de sal o regeneraciones, no necesitas el paquete opcional ni otro contador. Si el script de recarga `register_salt_bag` no está disponible o falta asignarlo al dispositivo, se muestra un aviso y no se ofrece la escritura directa.
 
 Consulta la [guía de uso](usage.es.md) para el significado de las lecturas y los controles por modelo.
