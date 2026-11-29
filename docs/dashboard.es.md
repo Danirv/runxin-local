@@ -4,21 +4,29 @@
 
 Este panel opcional crea una vista por descalcificador configurado. Busca las entidades en el registro de Home Assistant aunque se hayan renombrado. Utiliza el idioma del perfil de HA (español, catalán e inglés; inglés para el resto) y las unidades de las entidades.
 
+Con **un descalcificador**, empieza por el panel base. Detecta el dispositivo y no pide IDs. Añade solo las opciones que quieras:
+
+- **Gráficas avanzadas y resúmenes:** ApexCharts y Mushroom. Las gráficas nativas también funcionan sin los complementos.
+- **Avisos al móvil:** configura el [blueprint de notificación](#notificación-de-aviso-de-sal). Funciona sin los ayudantes y sin el panel.
+- **Kilos de sal estimados:** reutiliza [tus ayudantes](#estimaciones-opcionales-del-hogar) o instala el [paquete opcional](#paquete-opcional-de-estimación-de-sal).
+
 ## Instalación
 
 1. Configura [Runxin Local](installation.es.md) en Home Assistant 2026.10.0 o posterior y comprueba que hay lecturas. Habilita las entidades de diagnóstico del dispositivo si quieres ver los temporizadores, la desviación del reloj o el mantenimiento.
 2. Para el diseño completo, instala [Mushroom](https://github.com/piitaya/lovelace-mushroom) y [ApexCharts Card](https://github.com/RomRider/apexcharts-card) como recursos de panel desde HACS, en versiones compatibles con tu interfaz. Sin ellos, se usan tarjetas nativas y gráficas de estadísticas e historial.
 3. Copia [runxin-dashboard.js](../examples/dashboard/runxin-dashboard.js) a `/config/www/runxin-dashboard.js`. Registra `/local/runxin-dashboard.js` como **módulo JavaScript** en **Configuración → Paneles → Recursos**. Si no ves Recursos, activa el modo avanzado en tu perfil. Recarga el navegador.
-4. Crea un **panel independiente** y pega [dashboard.yaml](../examples/dashboard/dashboard.yaml) en el editor de configuración en bruto:
+4. En **Configuración → Paneles → Añadir panel**, elige **Runxin Local** si aparece en **Paneles de la comunidad**. Si no aparece, crea un **panel independiente** y pega [dashboard.yaml](../examples/dashboard/dashboard.yaml) en el editor de configuración en bruto:
 
    ```yaml
    strategy:
      type: custom:runxin-local
    ```
 
-   Para mostrar uno solo, añade `device_id:` bajo `strategy` con el ID que aparece tras `/config/devices/device/` en la URL del dispositivo. En otro caso, cada descalcificador tiene su pestaña. Cambia el idioma en tu perfil de HA y vuelve a cargar el panel para ver los textos traducidos.
+   Con un solo descalcificador no hace falta configurar nada más. Si hay varios y solo quieres mostrar uno, añade `device_id:` bajo `strategy` con el ID que aparece tras `/config/devices/device/` en la URL del dispositivo. En otro caso, cada descalcificador tiene su pestaña. Cambia el idioma en tu perfil de HA y vuelve a cargar el panel para ver los textos traducidos.
 
 Si habilitas o renombras entidades, recarga la página. Si sigues viendo las tarjetas nativas tras instalar Mushroom o ApexCharts, comprueba que sus recursos JavaScript estén registrados y vuelve a cargar la página. Para actualizar una copia antigua en caché, puedes cambiar la URL del recurso a `/local/runxin-dashboard.js?v=2`.
+
+En la primera prueba, comprueba que la vista muestra tu equipo y aparecen las gráficas; pueden estar vacías si aún no hay historial. Si el modelo permite regenerar, puedes comprobar la confirmación y cancelarla. El botón se muestra cuando el equipo está en servicio y, si hay sensor de vacaciones, cuando este indica que están desactivadas.
 
 ## Gráficas y controles
 
@@ -26,6 +34,30 @@ Si habilitas o renombras entidades, recarga la página. Si sigues viendo las tar
 - **Regeneración y reloj** usan los controles de Runxin Local. La regeneración pide confirmación y la integración comprueba el estado antes de enviar la orden. Los controles que el modelo no ofrece se omiten. La falta de una lectura no se muestra como cero.
 - **He añadido un saco de 25 kg** aparece si el modelo ofrece el ajuste de sal. Úsalo después de añadir el saco físicamente. Fija en **25 kg** el valor comunicado al controlador. No suma kilos al valor anterior ni mide la sal restante. Los avisos del controlador se muestran por separado.
 - **Resina** muestra el volumen configurado y el umbral del recordatorio cuando están disponibles. Ninguno es una medición física ni un recuento de ciclos terminados.
+
+## Notificación de aviso de sal
+
+Copia el [blueprint de aviso](../examples/dashboard/blueprints/runxin-salt-alert.yaml) en el mismo directorio y crea una automatización. Elige la alarma o el recordatorio nativo; para seguir los dos, crea una automatización por señal con mensajes distintos. El aviso se envía si la señal se activa y permanece activa un minuto. Si ya estaba activa al crear la automatización, no se avisa hasta la siguiente activación; puedes usar **Ejecutar acciones**. Reiniciar HA o recargar automatizaciones cancela el minuto de espera pendiente. Los kilos estimados no intervienen.
+
+La acción por defecto crea una notificación en HA. Añade una acción de la **Companion App** en **Additional notification actions** para el aviso al móvil. Desactiva **Keep a notification in Home Assistant** si solo quieres el aviso al móvil. Selecciona tu teléfono y el idioma del texto. Puedes reutilizar estos campos:
+
+```yaml
+title: "{{ runxin_alert_title }}"
+message: "{{ runxin_alert_message }}"
+```
+
+Usa **Ejecutar acciones** para probar la entrega sin simular el aviso ni enviar órdenes al descalcificador.
+
+## Paquete opcional de estimación de sal
+
+La **sal estimada restante** aparece en **Estado actual**. La estimación puede indicar 10 kg y el controlador puede emitir un aviso al mismo tiempo. El aviso del controlador y la estimación local son datos independientes: el aviso no pone a cero el cálculo.
+
+1. Para **un depósito**, instala el [paquete de sal](../examples/dashboard/runxin-salt-package.yaml) en `/config/packages/runxin_salt.yaml`. Si no tienes [paquetes](https://www.home-assistant.io/docs/configuration/packages/), añade `packages: !include_dir_named packages` bajo `homeassistant:` en `configuration.yaml`. Valida la configuración y reinicia HA.
+2. Copia el [blueprint de ciclos observados](../examples/dashboard/blueprints/runxin-observed-regeneration.yaml) a `/config/blueprints/automation/runxin_local/`, recarga las automatizaciones y crea una con el blueprint. Elige **Estado operativo**, `counter.runxin_salt_observed_cycles` y la última fase que hayas **observado** antes de que tu equipo vuelva al servicio. El sondeo o una parada de HA pueden perder transiciones. Si ya tienes un contador fiable, puedes adaptar las referencias del paquete; evita dos automatizaciones que incrementen el mismo contador.
+3. Añade `salt_package: true` bajo `strategy:` en el panel. Si tienes varios equipos, indica también el `device_id` del que usa este paquete. Si has renombrado sus entidades, usa la configuración `helpers`.
+4. En **Sal**, indica el consumo nominal por regeneración y los kilos estimados que hay ahora. Pulsa **Corregir estimación de sal** para guardar esos datos y el recuento actual como referencia. Puedes repetirlo tras revisar o cargar sal. La corrección no reinicia el contador ni cambia el controlador. La dosis nueva se aplica al guardar otra referencia.
+
+**He añadido un saco de 25 kg** comunica la cantidad al controlador por separado. El paquete no presupone que añadir un saco aumente la estimación exacta en 25 kg. Si ya usas una estimación propia, puedes vincular `salt_stock` y, opcionalmente, `salt_corrected_kg` y `correct_salt`.
 
 ## Estimaciones opcionales del hogar
 
@@ -43,27 +75,3 @@ Si ya dispones de ellos, copia [dashboard-with-helpers.yaml](../examples/dashboa
 | Progreso estimado de la resina | `resin_life` y `resin_remaining`: estimaciones hasta el umbral configurado, derivadas de ciclos observados comparables. El umbral nativo no garantiza la vida útil real. |
 
 Consulta la [guía de uso](usage.es.md) para el significado de las lecturas y los controles por modelo.
-
-## Paquete opcional de estimación de sal
-
-La **sal estimada restante** aparece en **Estado actual**. La estimación puede indicar 10 kg y el controlador puede emitir un aviso al mismo tiempo. El aviso del controlador y la estimación local son datos independientes: el aviso no pone a cero el cálculo.
-
-1. Para **un depósito**, instala el [paquete de sal](../examples/dashboard/runxin-salt-package.yaml) en `/config/packages/runxin_salt.yaml`. Si no tienes [paquetes](https://www.home-assistant.io/docs/configuration/packages/), añade `packages: !include_dir_named packages` bajo `homeassistant:` en `configuration.yaml`. Valida la configuración y reinicia HA.
-2. Copia el [blueprint de ciclos observados](../examples/dashboard/blueprints/runxin-observed-regeneration.yaml) a `/config/blueprints/automation/runxin_local/`, recarga las automatizaciones y crea una con el blueprint. Elige **Estado operativo**, `counter.runxin_salt_observed_cycles` y la última fase que hayas **observado** antes de que tu equipo vuelva al servicio. El sondeo o una parada de HA pueden perder transiciones. Si ya tienes un contador fiable, puedes adaptar las referencias del paquete; evita dos automatizaciones que incrementen el mismo contador.
-3. Añade `salt_package: true` bajo `strategy:` en el panel. Si tienes varios equipos, indica también el `device_id` del que usa este paquete. Si has renombrado sus entidades, usa la configuración `helpers`.
-4. En **Sal**, indica el consumo nominal por regeneración y los kilos estimados que hay ahora. Pulsa **Corregir estimación de sal** para guardar esos datos y el recuento actual como referencia. Puedes repetirlo tras revisar o cargar sal. La corrección no reinicia el contador ni cambia el controlador. La dosis nueva se aplica al guardar otra referencia.
-
-**He añadido un saco de 25 kg** comunica la cantidad al controlador por separado. El paquete no presupone que añadir un saco aumente la estimación exacta en 25 kg. Si ya usas una estimación propia, puedes vincular `salt_stock` y, opcionalmente, `salt_corrected_kg` y `correct_salt`.
-
-## Notificación de aviso de sal
-
-Copia el [blueprint de aviso](../examples/dashboard/blueprints/runxin-salt-alert.yaml) en el mismo directorio y crea una automatización. Elige la alarma o el recordatorio nativo; para seguir los dos, crea una automatización por señal con mensajes distintos. El aviso se envía si el controlador mantiene la señal activa un minuto, independientemente de los kilos estimados.
-
-La acción por defecto crea una notificación en HA. Añade una acción de la **Companion App** en **Additional notification actions** para el aviso al móvil. Desactiva **Keep a notification in Home Assistant** si solo quieres el aviso al móvil. Selecciona tu teléfono y el idioma del texto. Puedes reutilizar estos campos:
-
-```yaml
-title: "{{ runxin_alert_title }}"
-message: "{{ runxin_alert_message }}"
-```
-
-Usa **Ejecutar acciones** para probar la entrega sin simular el aviso ni enviar órdenes al descalcificador.

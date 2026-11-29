@@ -55,12 +55,14 @@ test("renamed entities, model capabilities and locale-specific chart titles", as
   assert.equal(regenerate.target.entity_id, start.entity_id);
   assert.ok(regenerate.confirmation.text.includes("mou la vàlvula"));
   const guard = cardsIn(a).find((c) => c.card?.tap_action === regenerate);
+  assert.deepEqual(guard.conditions[0], { condition: "state", entity: start.entity_id, state_not: "unavailable" });
   assert.deepEqual(guard.conditions.slice(1), [
     { condition: "state", entity: station.entity_id, state: "in_service" },
     { condition: "state", entity: vacation.entity_id, state: "off" },
   ]);
   assert.equal(bag.perform_action, "number.set_value");
   assert.equal(bag.target.entity_id, salt.entity_id);
+  assert.deepEqual(cardsIn(a).find((c) => c.card?.tap_action === bag).conditions[0].state_not, ["unknown", "unavailable"]);
   assert.deepEqual(bag.data, { value: 25 });
   assert.ok(bag.confirmation.text.includes("no suma"));
   assert.deepEqual(actionCards(b), []);
@@ -76,6 +78,16 @@ test("uses native graphs without HACS resources and falls back to English", asyn
   assert.ok(cards.every((c) => !c.type.startsWith("custom:")));
   assert.deepEqual(cards.find((c) => c.type === "statistics-graph").stat_types, ["change"]);
   assert.deepEqual(cards.filter((c) => c.type === "history-graph").map((c) => c.hours_to_show), [12, 168]);
+});
+
+test("a single softener works with empty configuration and no household helpers", async () => {
+  const registry = entries.filter((entry) => entry.device_id === "a");
+  const d = await generateDashboard({}, hass("ca", registry), features);
+  assert.equal(d.views.length, 1);
+  assert.equal(d.views[0].title, "Main softener");
+  assert.ok(cardsIn(d.views[0]).some((card) => card.series?.[0].entity === daily.entity_id));
+  assert.ok(actionCards(d.views[0]).some((card) => card.tap_action.target.entity_id === start.entity_id));
+  assert.ok(!JSON.stringify(d).includes("runxin_estimated_salt_remaining"));
 });
 
 test("a personal script needs an explicit per-device association with multiple softeners", async () => {

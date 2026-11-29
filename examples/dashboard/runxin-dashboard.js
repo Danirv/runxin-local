@@ -211,9 +211,10 @@ function conditional(entity, stateValue, card) {
   return entity && card ? { type: "conditional", conditions: [{ condition: "state", entity, state: stateValue }], card } : null;
 }
 
-function available(entity, card, conditions = []) {
+function available(entity, card, conditions = [], allowUnpressed = false) {
   return entity ? { type: "conditional", conditions: [
-    { condition: "state", entity, state_not: ["unknown", "unavailable"] },
+    // Button state is the last press timestamp (unknown before the first press).
+    { condition: "state", entity, state_not: allowUnpressed ? "unavailable" : ["unknown", "unavailable"] },
     ...conditions,
   ], card } : null;
 }
@@ -223,7 +224,8 @@ function action(entity, label, description, icon, color, service, data, message,
   const tap_action = { action: "perform-action", perform_action: service, target: { entity_id: entity } };
   if (data) tap_action.data = data;
   if (message) tap_action.confirmation = { title: label, text: message, confirm_text: t.confirm, dismiss_text: t.cancel };
-  return available(entity, { type: "shortcut", label, description, icon, color, grid_options: FULL, tap_action }, conditions);
+  return available(entity, { type: "shortcut", label, description, icon, color, grid_options: FULL, tap_action },
+    conditions, service === "button.press");
 }
 
 function chart(entity, title, kind, apex) {
@@ -442,6 +444,10 @@ export async function generateDashboard(config, hass, features) {
 if (globalThis.customElements && !customElements.get("ll-strategy-dashboard-runxin-local")) {
   class RunxinDashboardStrategy extends HTMLElement {
     static registryDependencies = ["entities", "devices"];
+    static noEditor = true;
+    static getCreateSuggestions(hass) {
+      return { title: texts(hass.language).title, icon: ICON };
+    }
     static generate(config, hass) {
       return generateDashboard(config, hass, {
         mushroom: Boolean(customElements.get("mushroom-template-card")),
@@ -450,4 +456,7 @@ if (globalThis.customElements && !customElements.get("ll-strategy-dashboard-runx
     }
   }
   customElements.define("ll-strategy-dashboard-runxin-local", RunxinDashboardStrategy);
+  // Newer frontends can offer the base dashboard without using the raw editor.
+  window.customStrategies ??= [];
+  window.customStrategies.push({ type: TYPE, strategyType: "dashboard", name: "Runxin Local" });
 }
