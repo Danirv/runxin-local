@@ -15,6 +15,12 @@ Si tienes **un solo descalcificador**, empieza por el panel base: encuentra el d
 
 Mushroom y ApexCharts cambian la presentación en ambas configuraciones. Sin estos complementos, el panel usa tarjetas y gráficas nativas. Los [avisos al móvil](#notificación-de-aviso-de-sal) se configuran por separado y pueden funcionar sin el panel.
 
+Capturas en el móvil de un Ypsilon G6 con Mushroom y ApexCharts activos en ambas configuraciones. La vista con seguimiento usa ayudantes existentes. Las tarjetas disponibles dependen del modelo.
+
+| Panel básico | Con seguimiento de mantenimiento |
+| --- | --- |
+| <a href="assets/dashboard/basic.webp"><img src="assets/dashboard/basic.webp" width="280" alt="Panel básico con el estado operativo, la conexión local, la autonomía estimada y la gráfica de capacidad restante"></a> | <a href="assets/dashboard/maintenance-overview.webp"><img src="assets/dashboard/maintenance-overview.webp" width="280" alt="Panel con la sal restante estimada justo debajo del estado actual"></a> |
+
 ## Instalación
 
 1. Configura [Runxin Local](installation.es.md) en Home Assistant 2026.10.0 o posterior y comprueba que hay lecturas. Habilita las entidades de diagnóstico del dispositivo si quieres ver los temporizadores, la desviación del reloj o el mantenimiento.
@@ -75,6 +81,10 @@ La **sal estimada restante** aparece en **Estado actual**. La estimación puede 
 5. Para el seguimiento de resina, habilita la entidad de diagnóstico **Umbral de regeneraciones para mantenimiento de resina**, si está disponible. En **Resina y mantenimiento**, indica cuántos ciclos estimas que ya ha hecho la resina actual y pulsa **Guardar estimación de resina**. Si no tienes una estimación inicial, déjala sin calibrar. Cuando sustituyas físicamente la resina, guarda cero. Solo se actualiza la referencia local de resina y se conservan la referencia de sal y el contador compartido.
 
 Las dos estimaciones usan los mismos ciclos observados. Si el umbral es positivo, el panel muestra los ciclos y el porcentaje que faltan hasta el recordatorio. Sin un umbral válido, solo muestra los ciclos estimados que ya se han hecho. No mide el estado de la resina.
+
+<a href="assets/dashboard/maintenance-resin.webp"><img src="assets/dashboard/maintenance-resin.webp" width="280" alt="Tarjeta de resina con el volumen, el umbral del aviso y el porcentaje y los ciclos estimados que quedan"></a>
+
+Ejemplo con ayudantes existentes: volumen de resina, umbral del recordatorio y porcentaje y ciclos estimados que faltan hasta el aviso.
 
 Si el contador compartido baja mientras Home Assistant está en marcha, el paquete invalida las dos referencias. Las estimaciones quedan sin datos hasta que guardes referencias nuevas de sal y resina, aunque el contador vuelva a subir.
 

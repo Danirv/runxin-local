@@ -15,6 +15,12 @@ With **one softener**, start with the base dashboard: it finds the device and ne
 
 Mushroom and ApexCharts change the presentation in either setup; without them the dashboard uses native cards and graphs. [Phone alerts](#salt-warning-notifications) can be configured independently, even without a dashboard.
 
+Mobile examples from a Ypsilon G6, with Mushroom and ApexCharts enabled in both setups. The maintenance example uses existing helpers. The available cards depend on the model.
+
+| Basic dashboard | With maintenance tracking |
+| --- | --- |
+| <a href="assets/dashboard/basic.webp"><img src="assets/dashboard/basic.webp" width="280" alt="Basic dashboard showing the operating status, local connection, estimated autonomy and remaining capacity graph"></a> | <a href="assets/dashboard/maintenance-overview.webp"><img src="assets/dashboard/maintenance-overview.webp" width="280" alt="Dashboard with estimated salt remaining directly below the current status"></a> |
+
 ## Install
 
 1. Configure [Runxin Local](installation.md) in Home Assistant 2026.10.0 or later and check that it has readings. Enable device diagnostic entities if you want to include their phase timers, clock drift or maintenance data. The dashboard only includes registered, enabled entities.
@@ -75,6 +81,10 @@ Use **Run actions** to test delivery without simulating a warning or sending a c
 5. To track resin, enable the device’s **Resin maintenance regeneration threshold** diagnostic if it is available. In **Resin and maintenance**, enter how many cycles you estimate the current resin has already run and select **Save resin estimate**. Leave it uncalibrated if you do not have a starting estimate. After physically replacing the resin, save a new estimate of zero. This only changes the local resin baseline and leaves the salt baseline and the shared counter intact.
 
 Both estimates follow the same observed cycles. When the threshold is a positive value, the dashboard shows the cycles and percentage left to the configured reminder. Without a usable threshold it shows the estimated cycles used. This does not measure the resin’s condition.
+
+<a href="assets/dashboard/maintenance-resin.webp"><img src="assets/dashboard/maintenance-resin.webp" width="280" alt="Resin card showing its volume, the reminder threshold, and the estimated percentage and cycles remaining"></a>
+
+Example with existing helpers: resin volume, reminder threshold, and the estimated percentage and cycles left until the reminder.
 
 If the shared counter decreases while Home Assistant is running, the package clears both saved references. The estimates stay unavailable until you save new reference values for salt and resin, even after the counter catches up.
 

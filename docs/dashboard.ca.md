@@ -15,6 +15,12 @@ Si tens **un sol descalcificador**, comença pel dashboard base: troba l’apare
 
 Mushroom i ApexCharts canvien la presentació en totes dues configuracions. Sense aquests complements, el dashboard fa servir targetes i gràfics natius. Els [avisos al mòbil](#notificació-davís-de-sal) es configuren a part i poden funcionar sense el dashboard.
 
+Captures al mòbil d’un Ypsilon G6 amb Mushroom i ApexCharts activats en totes dues configuracions. La vista amb seguiment fa servir helpers existents. Les targetes disponibles depenen del model.
+
+| Dashboard bàsic | Amb el seguiment de manteniment |
+| --- | --- |
+| <a href="assets/dashboard/basic.webp"><img src="assets/dashboard/basic.webp" width="280" alt="Dashboard bàsic amb l’estat de funcionament, la connexió local, l’autonomia estimada i el gràfic de capacitat restant"></a> | <a href="assets/dashboard/maintenance-overview.webp"><img src="assets/dashboard/maintenance-overview.webp" width="280" alt="Dashboard amb la sal estimada restant just sota l’estat actual"></a> |
+
 ## Instal·lació
 
 1. Configura [Runxin Local](installation.ca.md) a Home Assistant 2026.10.0 o posterior i comprova que hi ha lectures. Activa les entitats de diagnòstic del dispositiu si vols veure els temporitzadors de fase, la desviació del rellotge o el manteniment.
@@ -75,6 +81,10 @@ L’**estimació de sal restant** apareix a **Estat actual**, just sota el resum
 5. Per fer el seguiment de resina, activa l’entitat de diagnòstic **Llindar de regeneracions per manteniment de resina**, si està disponible. A **Resina i manteniment**, indica quants cicles estimes que ja ha fet la resina actual i prem **Desar estimació de resina**. Si no tens una estimació inicial, deixa-ho sense calibrar. Quan canviïs físicament la resina, desa zero. Això només actualitza la referència local de resina; conserva la referència de sal i el comptador compartit.
 
 Totes dues estimacions fan servir els mateixos cicles observats. Si el llindar és positiu, el dashboard mostra els cicles i el percentatge que falten fins al recordatori. Sense un llindar vàlid, només mostra els cicles estimats que ja s’han fet. El càlcul no mesura l’estat de la resina.
+
+<a href="assets/dashboard/maintenance-resin.webp"><img src="assets/dashboard/maintenance-resin.webp" width="280" alt="Targeta de resina amb el volum, el llindar de l’avís i els cicles i el percentatge estimats que queden"></a>
+
+Exemple amb helpers existents: volum de resina, llindar del recordatori, i percentatge i cicles estimats que falten fins a l’avís.
 
 Si el comptador compartit baixa mentre Home Assistant funciona, el paquet invalida les dues referències. Les estimacions queden indisponibles fins que desis referències noves per a la sal i la resina, encara que el comptador torni a pujar.
 
