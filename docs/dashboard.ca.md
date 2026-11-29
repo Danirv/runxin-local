@@ -30,6 +30,8 @@ En una primera prova, comprova que la vista mostra el teu equip i que apareixen 
 
 ## Gràfics i controls
 
+Per afegir Runxin a un **panell existent**, crea una pestanya i enganxa [view.yaml](../examples/dashboard/view.yaml) a l’editor YAML d’aquella pestanya. Mantén `title`, `path` i `icon` al nivell de la pestanya. El mateix bloc `strategy:`, inclosos els `helpers`, serveix tant per al panell complet com per a una pestanya. Una pestanya mostra un sol descalcificador: si n’hi ha diversos, indica `device_id` sota `strategy` abans que es mostrin els controls.
+
 El resum mostra la connexió local, els avisos actius i l’autonomia estimada. El detall de l’autonomia i l’historial són a **Capacitat i consum**. La programació, el rellotge i les durades s’agrupen en targetes; les accions queden separades.
 
 - **Consum diari** per canvis diaris de les estadístiques del comptador, **cabal** de les últimes 12 hores i **capacitat restant** dels últims set dies. Cal que [Recorder](https://www.home-assistant.io/integrations/recorder/) enregistri les entitats i hagi tingut temps de recollir dades. Els gràfics natius tenen un estil i una agregació diferents dels d’ApexCharts.

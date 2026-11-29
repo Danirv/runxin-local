@@ -4,7 +4,7 @@ import test from "node:test";
 
 const source = readFileSync(new URL("../../examples/dashboard/runxin-dashboard.js", import.meta.url));
 const {
-  generateDashboard, hourlyWaterUse, recorderWaterUse, waterEstimate, resinEstimate, resolveCardFeatures,
+  generateDashboard, generateView, hourlyWaterUse, recorderWaterUse, waterEstimate, resinEstimate, resolveCardFeatures,
   configuredWaterEstimate, overviewStatus, sharedWaterRequest,
 } = await import("data:text/javascript;base64," + source.toString("base64"));
 
@@ -43,6 +43,46 @@ function deepCards(cards) {
 }
 const cardsIn = (view) => deepCards(view.sections.flatMap((s) => s.cards));
 const actionCards = (view) => cardsIn(view).filter((c) => c.type === "shortcut");
+
+test("runxin-local registers a strategy for both a full dashboard and a single tab", async () => {
+  const registry = new Map([["mushroom-template-card", class {}], ["apexcharts-card", class {}]]);
+  globalThis.HTMLElement = class {};
+  globalThis.window = {};
+  globalThis.customElements = {
+    get: (tag) => registry.get(tag),
+    define: (tag, element) => registry.set(tag, element),
+  };
+  try {
+    await import("data:text/javascript;base64," + source.toString("base64") + "#registration");
+    const dashboard = registry.get("ll-strategy-dashboard-runxin-local");
+    const strategy = registry.get("ll-strategy-view-runxin-local");
+    assert.equal((await dashboard.generate({}, hass("ca"))).views.length, 2);
+    const view = await strategy.generate({ device_id: "a", title: "Dashboard-only title", helpers: {
+      water_7_days: "sensor.weekly_household_use", register_salt_bag: "script.household_refill",
+    } }, hass("ca", entries, { "script.household_refill": { state: "off" } }));
+    assert.equal(view.type, "sections");
+    for (const key of ["title", "path", "icon", "views"]) assert.ok(!(key in view));
+    assert.ok(cardsIn(view).some((c) => c.mode === "water" && c.helper === "sensor.weekly_household_use"));
+    const actions = actionCards(view).map((c) => c.tap_action);
+    assert.ok(actions.some((c) => c.perform_action === "script.turn_on" && c.target.entity_id === "script.household_refill"));
+    assert.ok(actions.every((c) => c.perform_action !== "number.set_value"));
+  } finally {
+    delete globalThis.customElements;
+    delete globalThis.window;
+    delete globalThis.HTMLElement;
+  }
+});
+
+test("a single tab auto-detects one device and offers no controls without an unambiguous match", async () => {
+  const view = await generateView({}, hass("ca", entries.filter((entry) => entry.device_id === "a")), features);
+  assert.ok(actionCards(view).some((c) => c.tap_action.target.entity_id === start.entity_id));
+  const multiple = await generateView({}, hass("ca"), features);
+  assert.equal(actionCards(multiple).length, 0);
+  assert.match(cardsIn(multiple)[0].content, /device_id/);
+  const absent = await generateView({ device_id: "missing" }, hass("ca"), features);
+  assert.equal(actionCards(absent).length, 0);
+  assert.match(cardsIn(absent)[0].content, /No s’ha trobat/);
+});
 
 test("cold dashboard waits for the configured optional cards", async () => {
   const defined = new Set();

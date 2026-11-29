@@ -30,6 +30,8 @@ On the first run, check that the view shows your device and its charts; there ma
 
 ## Data and controls
 
+To add Runxin to an **existing dashboard**, create a tab and paste [view.yaml](../examples/dashboard/view.yaml) into that tab’s YAML editor. Keep `title`, `path` and `icon` at the tab level. The same `strategy:` block, including any `helpers`, works in either setup. A tab displays one softener; if several are registered, set `device_id` under `strategy` before controls are shown.
+
 The overview shows the local link, active alerts and estimated autonomy. The source data and graphs are under **Capacity and consumption**. Cards group the regeneration settings, clock and phase durations; controls stay separate.
 
 - **Daily consumption** shows daily changes from Recorder statistics for the integration's daily counter. **Flow** shows 12 hours of history; **remaining capacity** shows seven days. Keep these entities in [Recorder](https://www.home-assistant.io/integrations/recorder/) and allow data to accumulate. Native fallback charts do not use the same aggregation or styling as ApexCharts.

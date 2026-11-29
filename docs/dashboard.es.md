@@ -30,6 +30,8 @@ En la primera prueba, comprueba que la vista muestra tu equipo y aparecen las gr
 
 ## Gráficas y controles
 
+Para añadir Runxin a un **panel existente**, crea una pestaña y pega [view.yaml](../examples/dashboard/view.yaml) en el editor YAML de esa pestaña. Deja `title`, `path` e `icon` al nivel de la pestaña. El mismo bloque `strategy:`, incluidos los `helpers`, sirve para el panel completo y para una pestaña. Una pestaña muestra un solo descalcificador: si hay varios, indica `device_id` bajo `strategy` antes de que se muestren los controles.
+
 El resumen muestra la conexión local, los avisos activos y la autonomía estimada. El detalle de la autonomía y el historial están en **Capacidad y consumo**. La programación, el reloj y las duraciones se agrupan en tarjetas; las acciones quedan separadas.
 
 - **Consumo diario** por cambios diarios de las estadísticas del contador, **caudal** de las últimas 12 horas y **capacidad restante** de los últimos siete días. [Recorder](https://www.home-assistant.io/integrations/recorder/) debe incluir las entidades y haber acumulado datos. Las gráficas nativas tienen un estilo y agregación distintos a los de ApexCharts.

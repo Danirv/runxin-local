@@ -11,6 +11,7 @@ const LOCALES = {
     title: "Water softener", now: "Current status", water: "Capacity and consumption",
     regen: "Regeneration", salt: "Salt", maintenance: "Resin and maintenance", system: "System",
     calibrate: "Salt calibration", none: "No matching Runxin Local device found.",
+    selectDevice: "More than one Runxin Local device was found. Add device_id under strategy to choose the softener for this view.",
     noData: "No data", flow: "Flow", today: "Consumption today", remaining: "Remaining capacity",
     waterChart: "Daily consumption · last 7 days", flowChart: "Flow · last 12 hours",
     capacityChart: "Remaining capacity · last 7 days",
@@ -60,6 +61,7 @@ const LOCALES = {
     title: "Descalcificador", now: "Estat actual", water: "Capacitat i consum",
     regen: "Regeneració", salt: "Sal", maintenance: "Resina i manteniment", system: "Estat del sistema",
     calibrate: "Calibratge de sal", none: "No s’ha trobat cap dispositiu Runxin Local que coincideixi.",
+    selectDevice: "S’ha trobat més d’un dispositiu Runxin Local. Afegeix device_id sota strategy per triar el descalcificador d’aquesta vista.",
     noData: "Sense dades", flow: "Cabal", today: "Consum avui", remaining: "Capacitat restant",
     waterChart: "Consum diari · últims 7 dies", flowChart: "Cabal · últimes 12 hores",
     capacityChart: "Capacitat restant · últims 7 dies",
@@ -109,6 +111,7 @@ const LOCALES = {
     title: "Descalcificador", now: "Estado actual", water: "Capacidad y consumo",
     regen: "Regeneración", salt: "Sal", maintenance: "Resina y mantenimiento", system: "Estado del sistema",
     calibrate: "Calibración de sal", none: "No se ha encontrado ningún dispositivo Runxin Local que coincida.",
+    selectDevice: "Se ha encontrado más de un dispositivo Runxin Local. Añade device_id bajo strategy para elegir el descalcificador de esta vista.",
     noData: "Sin datos", flow: "Caudal", today: "Consumo hoy", remaining: "Capacidad restante",
     waterChart: "Consumo diario · últimos 7 días", flowChart: "Caudal · últimas 12 horas",
     capacityChart: "Capacidad restante · últimos 7 días",
@@ -550,9 +553,8 @@ function calibrateSalt(h, t) {
   ];
 }
 
-function buildView(id, e, h, hass, t, config, features) {
+function buildView(e, h, t, features) {
   const { mushroom, apex } = features;
-  const device = hass.devices?.[id];
   const water = waterConfig(e, h);
   const system = { comm: e.communication_problem, alerts: e.active_alerts };
   const overview = water || system.comm || system.alerts ? estimateCard("overview", { water, ...system }) : null;
@@ -575,8 +577,7 @@ function buildView(id, e, h, hass, t, config, features) {
     e.vacation_status && { condition: "state", entity: e.vacation_status, state: "off" },
   ].filter(Boolean);
   return {
-    type: "sections", title: config.title || device?.name_by_user || device?.name || t.title,
-    path: "runxin-" + id, icon: ICON, max_columns: 2, dense_section_placement: false, cards: [],
+    type: "sections", max_columns: 2, dense_section_placement: false, cards: [],
     sections: [
       section(t.now, [
         ...currentStatus(e, t, mushroom), overview, ...estimatedSalt(h, t, mushroom),
@@ -628,19 +629,42 @@ function buildView(id, e, h, hass, t, config, features) {
   };
 }
 
+async function selectedDevices(config, hass) {
+  const entries = await hass.callWS({ type: "config/entity_registry/list" });
+  return [...discoverDevices(entries)].filter(([id]) => !config.device_id || id === config.device_id);
+}
+
 export async function generateDashboard(config, hass, features) {
   const t = texts(hass.language);
-  const entries = await hass.callWS({ type: "config/entity_registry/list" });
-  const devices = [...discoverDevices(entries)];
-  const selected = devices.filter(([id]) => !config.device_id || id === config.device_id);
+  const selected = await selectedDevices(config, hass);
   if (!selected.length) {
     return { title: t.title, views: [{ title: t.title, path: "runxin", icon: ICON,
       cards: [{ type: "markdown", content: t.none }] }] };
   }
   return {
     title: config.title || t.title,
-    views: selected.map(([id, entities]) => buildView(id, entities,
-      helperEntities(config, id, hass.states, selected.length === 1), hass, t, config, features)),
+    views: selected.map(([id, entities]) => {
+      const device = hass.devices?.[id];
+      return {
+        title: config.title || device?.name_by_user || device?.name || t.title,
+        path: "runxin-" + id, icon: ICON,
+        ...buildView(entities, helperEntities(config, id, hass.states, selected.length === 1), t, features),
+      };
+    }),
+  };
+}
+
+export async function generateView(config, hass, features) {
+  const t = texts(hass.language);
+  const selected = await selectedDevices(config, hass);
+  // The enclosing dashboard owns this tab's title, path, icon and visibility.
+  // A view must never silently attach controls or household helpers to the first of several devices.
+  return selected.length === 1
+    ? buildView(selected[0][1], helperEntities(config, selected[0][0], hass.states, true), t, features)
+    : {
+      type: "sections", cards: [], sections: [{
+        type: "grid", cards: [{ type: "markdown", content: selected.length ? t.selectDevice : t.none }],
+      }],
   };
 }
 
@@ -821,4 +845,15 @@ if (globalThis.customElements && !customElements.get("ll-strategy-dashboard-runx
   // Newer frontends can offer the base dashboard without using the raw editor.
   window.customStrategies ??= [];
   window.customStrategies.push({ type: TYPE, strategyType: "dashboard", name: "Runxin Local" });
+}
+
+if (globalThis.customElements && !customElements.get("ll-strategy-view-runxin-local")) {
+  class RunxinViewStrategy extends HTMLElement {
+    static registryDependencies = ["entities", "devices"];
+    static noEditor = true;
+    static async generate(config, hass) {
+      return generateView(config, hass, await resolveCardFeatures(hass));
+    }
+  }
+  customElements.define("ll-strategy-view-runxin-local", RunxinViewStrategy);
 }

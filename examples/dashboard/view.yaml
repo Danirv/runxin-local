@@ -1,0 +1,5 @@
+title: Runxin Local
+path: runxin
+icon: mdi:water-circle
+strategy:
+  type: custom:runxin-local
